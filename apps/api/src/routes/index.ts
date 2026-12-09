@@ -1,4 +1,5 @@
 import { Router } from "express";
+import { adminReportingRouter } from "./admin-reporting.routes";
 import { authRouter } from "./auth.routes";
 import {
   kelompokWargaAdminRouter,
@@ -13,3 +14,4 @@ apiRouter.use("/kelompok-warga", kelompokWargaPublicRouter);
 apiRouter.use("/admin/kelompok-warga", kelompokWargaAdminRouter);
 apiRouter.use("/minggu", mingguPublicRouter);
 apiRouter.use("/admin/minggu", mingguAdminRouter);
+apiRouter.use("/admin", adminReportingRouter);
