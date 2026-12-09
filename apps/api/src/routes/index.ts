@@ -4,9 +4,12 @@ import {
   kelompokWargaAdminRouter,
   kelompokWargaPublicRouter,
 } from "./kelompok-warga.routes";
+import { mingguAdminRouter, mingguPublicRouter } from "./minggu.routes";
 
 export const apiRouter = Router();
 
 apiRouter.use("/auth", authRouter);
 apiRouter.use("/kelompok-warga", kelompokWargaPublicRouter);
 apiRouter.use("/admin/kelompok-warga", kelompokWargaAdminRouter);
+apiRouter.use("/minggu", mingguPublicRouter);
+apiRouter.use("/admin/minggu", mingguAdminRouter);
