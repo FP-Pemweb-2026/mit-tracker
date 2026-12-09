@@ -1,0 +1,214 @@
+name: CI
+
+on:
+  pull_request:
+    branches: [main]
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+  pull-requests: read
+
+jobs:
+  changes:
+    name: Detect Changes
+    runs-on: ubuntu-latest
+    outputs:
+      api: ${{ steps.filter.outputs.api }}
+      web: ${{ steps.filter.outputs.web }}
+      docker: ${{ steps.filter.outputs.docker }}
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Detect changed workspaces
+        uses: dorny/paths-filter@v3
+        id: filter
+        with:
+          filters: |
+            api:
+              - 'apps/api/**'
+              - 'package.json'
+              - 'bun.lock'
+              - 'tsconfig.base.json'
+              - 'turbo.json'
+              - '.github/workflows/ci.yml'
+            web:
+              - 'apps/web/**'
+              - 'package.json'
+              - 'bun.lock'
+              - 'tsconfig.base.json'
+              - 'turbo.json'
+              - '.github/workflows/ci.yml'
+            docker:
+              - 'docker/**'
+              - 'Makefile'
+              - '.env.example'
+              - '.github/workflows/ci.yml'
+
+  api:
+    name: API Check
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.api == 'true'
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16-alpine
+        env:
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+          POSTGRES_DB: app_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d app_db"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/app_db?schema=public
+      REDIS_URL: redis://localhost:6379
+      JWT_SECRET: ci-test-jwt-secret-key-min-32-chars
+      JWT_EXPIRES_IN: 7d
+      CORS_ORIGIN: http://localhost:3000
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.14"
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Generate Prisma Client
+        run: bun --cwd apps/api run db:generate
+
+      - name: Lint API
+        run: bun --cwd apps/api run lint
+
+      - name: Typecheck API
+        run: bun --cwd apps/api run typecheck
+
+      - name: Build API
+        run: bun --cwd apps/api run build
+
+      - name: Apply Prisma migrations
+        run: cd apps/api && bunx prisma migrate deploy
+
+      - name: Seed test database
+        run: bun --cwd apps/api run db:seed
+
+      - name: Run API tests
+        run: bun --cwd apps/api run test
+
+  web:
+    name: Web Check
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.web == 'true'
+    runs-on: ubuntu-latest
+    env:
+      NEXT_TELEMETRY_DISABLED: "1"
+      NEXT_PUBLIC_API_URL: http://localhost:4000
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: "1.2.14"
+
+      - name: Cache Bun dependencies
+        uses: actions/cache@v4
+        with:
+          path: ~/.bun/install/cache
+          key: ${{ runner.os }}-bun-${{ hashFiles('bun.lock') }}
+          restore-keys: |
+            ${{ runner.os }}-bun-
+
+      - name: Install dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Lint Web
+        run: bun --cwd apps/web run lint
+
+      - name: Typecheck Web
+        run: bun --cwd apps/web run typecheck
+
+      - name: Build Web
+        run: bun --cwd apps/web run build
+
+  docker:
+    name: Docker Config Check
+    needs: changes
+    if: github.event_name == 'workflow_dispatch' || needs.changes.outputs.docker == 'true'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Validate Docker Compose configs
+        run: make validate-docker
+
+  ci-gate:
+    name: CI Gate
+    needs: [changes, api, web, docker]
+    if: always()
+    runs-on: ubuntu-latest
+    steps:
+      - name: Verify all triggered CI jobs passed
+        shell: bash
+        env:
+          CHANGES_RESULT: ${{ needs.changes.result }}
+          API_RESULT: ${{ needs.api.result }}
+          WEB_RESULT: ${{ needs.web.result }}
+          DOCKER_RESULT: ${{ needs.docker.result }}
+        run: |
+          echo "changes: $CHANGES_RESULT"
+          echo "api:     $API_RESULT"
+          echo "web:     $WEB_RESULT"
+          echo "docker:  $DOCKER_RESULT"
+
+          if [ "$CHANGES_RESULT" != "success" ]; then
+            echo "::error::Detect Changes job did not succeed ($CHANGES_RESULT)."
+            exit 1
+          fi
+
+          for job_result in "api:$API_RESULT" "web:$WEB_RESULT" "docker:$DOCKER_RESULT"; do
+            name="${job_result%%:*}"
+            result="${job_result##*:}"
+            if [ "$result" != "success" ] && [ "$result" != "skipped" ]; then
+              echo "::error::Job '$name' did not pass (result: $result)."
+              exit 1
+            fi
+          done
+
+          echo "All applicable CI checks passed!"
