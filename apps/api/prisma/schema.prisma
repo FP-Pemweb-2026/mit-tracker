@@ -6,3 +6,163 @@ datasource db {
   provider = "postgresql"
   url      = env("DATABASE_URL")
 }
+
+enum Role {
+  ADMIN
+  WARGA
+  MABA
+}
+
+enum JadwalStatus {
+  OPEN
+  FULL
+  CLOSED
+}
+
+enum PermintaanStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  CANCELLED
+  COMPLETED
+}
+
+enum NotifikasiTipe {
+  REQUEST
+  APPROVED
+  REJECTED
+  CANCELLED
+  REMINDER
+  COMPLETED
+}
+
+model KelompokWarga {
+  id                 Int      @id @default(autoincrement())
+  namaKelompok       String   @unique @map("nama_kelompok")
+  deskripsi          String?  @db.Text
+  targetMinKomposisi Int      @default(0) @map("target_min_komposisi")
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+
+  warga User[]
+
+  @@map("kelompok_warga")
+}
+
+model User {
+  id           Int      @id @default(autoincrement())
+  nimNrp       String   @unique @map("nim_nrp")
+  nama         String
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role
+  kelompokId   Int?     @map("kelompok_id")
+  noKontak     String?  @map("no_kontak")
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+
+  kelompok            KelompokWarga?        @relation(fields: [kelompokId], references: [id], onDelete: Restrict)
+  jadwalKetersediaan  JadwalKetersediaan[]
+  permintaanSebagaiMaba  PermintaanMit[]    @relation("PermintaanMaba")
+  permintaanSebagaiWarga PermintaanMit[]    @relation("PermintaanWarga")
+  permintaanDiajukan  PermintaanMit[]       @relation("PermintaanDiajukanOleh")
+  notifikasi          Notifikasi[]
+
+  @@index([role])
+  @@index([kelompokId])
+  @@map("users")
+}
+
+model MingguMit {
+  id             Int      @id @default(autoincrement())
+  nomorMinggu    Int      @unique @map("nomor_minggu")
+  tanggalMulai   DateTime @db.Date @map("tanggal_mulai")
+  tanggalSelesai DateTime @db.Date @map("tanggal_selesai")
+  targetMinWarga Int      @default(8) @map("target_min_warga")
+  isActive       Boolean  @default(false) @map("is_active")
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+
+  jadwalKetersediaan JadwalKetersediaan[]
+  permintaanMit      PermintaanMit[]
+
+  @@index([isActive])
+  @@map("minggu_mit")
+}
+
+model JadwalKetersediaan {
+  id              Int          @id @default(autoincrement())
+  wargaId         Int          @map("warga_id")
+  mingguId        Int          @map("minggu_id")
+  tanggal         DateTime     @db.Date
+  jamMulai        String       @map("jam_mulai") @db.VarChar(8)
+  jamSelesai      String       @map("jam_selesai") @db.VarChar(8)
+  kuotaMaks       Int          @map("kuota_maks")
+  lokasiDefault   String?      @map("lokasi_default")
+  gmapsUrlDefault String?      @map("gmaps_url_default")
+  catatanSlot     String?      @db.Text @map("catatan_slot")
+  status          JadwalStatus @default(OPEN)
+  createdAt       DateTime     @default(now()) @map("created_at")
+  updatedAt       DateTime     @updatedAt @map("updated_at")
+
+  warga         User            @relation(fields: [wargaId], references: [id], onDelete: Restrict)
+  minggu        MingguMit       @relation(fields: [mingguId], references: [id], onDelete: Restrict)
+  permintaanMit PermintaanMit[]
+
+  @@index([wargaId, mingguId])
+  @@index([mingguId, status])
+  @@map("jadwal_ketersediaan")
+}
+
+model PermintaanMit {
+  id                   Int              @id @default(autoincrement())
+  jadwalId             Int              @map("jadwal_id")
+  mabaId               Int              @map("maba_id")
+  wargaId              Int              @map("warga_id")
+  mingguId             Int              @map("minggu_id")
+  diajukanOlehId       Int?             @map("diajukan_oleh_id")
+  kodeGrup             String?          @map("kode_grup")
+  status               PermintaanStatus @default(PENDING)
+  catatanMaba          String?          @db.Text @map("catatan_maba")
+  alasanTolakAtauBatal String?          @db.Text @map("alasan_tolak_atau_batal")
+  waktuPertemuanFinal  DateTime?        @map("waktu_pertemuan_final")
+  lokasiFinal          String?          @map("lokasi_final")
+  gmapsUrlFinal        String?          @map("gmaps_url_final")
+  catatanWarga         String?          @db.Text @map("catatan_warga")
+  ttdDigitalUrl        String?          @db.Text @map("ttd_digital_url")
+  approvedAt           DateTime?        @map("approved_at")
+  completedAt          DateTime?        @map("completed_at")
+  createdAt            DateTime         @default(now()) @map("created_at")
+  updatedAt            DateTime         @updatedAt @map("updated_at")
+
+  jadwal       JadwalKetersediaan @relation(fields: [jadwalId], references: [id], onDelete: Restrict)
+  maba         User               @relation("PermintaanMaba", fields: [mabaId], references: [id], onDelete: Restrict)
+  warga        User               @relation("PermintaanWarga", fields: [wargaId], references: [id], onDelete: Restrict)
+  minggu       MingguMit          @relation(fields: [mingguId], references: [id], onDelete: Restrict)
+  diajukanOleh User?              @relation("PermintaanDiajukanOleh", fields: [diajukanOlehId], references: [id], onDelete: Restrict)
+  notifikasi   Notifikasi[]
+
+  @@index([mabaId, wargaId, status])
+  @@index([wargaId, mingguId, status])
+  @@index([mabaId, mingguId, status])
+  @@index([jadwalId, status])
+  @@index([kodeGrup])
+  @@map("permintaan_mit")
+}
+
+model Notifikasi {
+  id              Int            @id @default(autoincrement())
+  userId          Int            @map("user_id")
+  judul           String
+  pesan           String         @db.Text
+  tipe            NotifikasiTipe
+  refPermintaanId Int?           @map("ref_permintaan_id")
+  isRead          Boolean        @default(false) @map("is_read")
+  createdAt       DateTime       @default(now()) @map("created_at")
+
+  user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  refPermintaan PermintaanMit? @relation(fields: [refPermintaanId], references: [id], onDelete: SetNull)
+
+  @@index([userId, isRead])
+  @@map("notifikasi")
+}

@@ -11,6 +11,9 @@
     "db:migrate": {
       "cache": false
     },
+    "db:seed": {
+      "cache": false
+    },
     "build": {
       "dependsOn": ["^build", "db:generate"],
       "inputs": ["$TURBO_DEFAULT$", ".env*"],
