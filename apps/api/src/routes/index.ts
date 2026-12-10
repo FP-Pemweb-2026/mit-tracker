@@ -8,6 +8,7 @@ import {
   kelompokWargaPublicRouter,
 } from "./kelompok-warga.routes";
 import { mingguAdminRouter, mingguPublicRouter } from "./minggu.routes";
+import { wargaJadwalRouter } from "./warga-jadwal.routes";
 
 export const apiRouter = Router();
 
@@ -19,3 +20,4 @@ apiRouter.use("/admin/minggu", mingguAdminRouter);
 apiRouter.use("/admin/export", adminExportRouter);
 apiRouter.use("/admin/users", adminUsersRouter);
 apiRouter.use("/admin", adminReportingRouter);
+apiRouter.use("/warga/jadwal", wargaJadwalRouter);
