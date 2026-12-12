@@ -1,7 +1,14 @@
-import { JadwalStatus, PermintaanStatus, Role, type Prisma } from "@prisma/client";
+import {
+  JadwalStatus,
+  NotifikasiTipe,
+  PermintaanStatus,
+  Role,
+  type Prisma,
+} from "@prisma/client";
 import { AppError } from "../lib/http";
 import { prisma } from "../lib/prisma";
 import { formatIsoDate } from "../routes/minggu.routes";
+import { createNotificationSafe } from "./notifications.service";
 
 export interface ListWargaPermintaanFilters {
   status?: PermintaanStatus;
@@ -73,6 +80,12 @@ function getSlotStartDateTime(tanggal: Date, jamMulai: string): Date {
 }
 
 export const wargaPermintaanInclude = {
+  warga: {
+    select: {
+      id: true,
+      nama: true,
+    },
+  },
   maba: {
     select: {
       id: true,
@@ -293,6 +306,14 @@ export async function approveWargaPermintaan(
     { maxWait: 10000, timeout: 15000 }
   );
 
+  await createNotificationSafe({
+    userId: updated.mabaId,
+    judul: "Permintaan MIT Disetujui",
+    pesan: `${updated.warga.nama} menyetujui jadwal MIT di ${lokasiFinal}.`,
+    tipe: NotifikasiTipe.APPROVED,
+    refPermintaanId: updated.id,
+  });
+
   return serializeWargaPermintaan(updated);
 }
 
@@ -352,6 +373,14 @@ export async function rejectWargaPermintaan(
     },
     { maxWait: 10000, timeout: 15000 }
   );
+
+  await createNotificationSafe({
+    userId: updated.mabaId,
+    judul: "Permintaan MIT Ditolak",
+    pesan: `${updated.warga.nama} menolak permintaan MIT: ${alasan}`,
+    tipe: NotifikasiTipe.REJECTED,
+    refPermintaanId: updated.id,
+  });
 
   return serializeWargaPermintaan(updated);
 }
@@ -428,6 +457,14 @@ export async function completeWargaPermintaan(
     },
     { maxWait: 10000, timeout: 15000 }
   );
+
+  await createNotificationSafe({
+    userId: updated.mabaId,
+    judul: "Tanda Tangan MIT Sah",
+    pesan: `${updated.warga.nama} telah mengonfirmasi pertemuan MIT Anda selesai.`,
+    tipe: NotifikasiTipe.COMPLETED,
+    refPermintaanId: updated.id,
+  });
 
   return serializeWargaPermintaan(updated);
 }
@@ -522,6 +559,14 @@ export async function cancelWargaPermintaan(
     },
     { maxWait: 10000, timeout: 15000 }
   );
+
+  await createNotificationSafe({
+    userId: updated.mabaId,
+    judul: "Jadwal MIT Dibatalkan Warga",
+    pesan: `${updated.warga.nama} membatalkan jadwal MIT: ${alasan}`,
+    tipe: NotifikasiTipe.CANCELLED,
+    refPermintaanId: updated.id,
+  });
 
   return serializeWargaPermintaan(updated);
 }

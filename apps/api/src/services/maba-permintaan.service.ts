@@ -1,7 +1,8 @@
-import { JadwalStatus, PermintaanStatus, type Prisma } from "@prisma/client";
+import { JadwalStatus, NotifikasiTipe, PermintaanStatus, type Prisma } from "@prisma/client";
 import { AppError } from "../lib/http";
 import { prisma } from "../lib/prisma";
 import { formatIsoDate } from "../routes/minggu.routes";
+import { createNotificationSafe } from "./notifications.service";
 
 export interface CreateMabaPermintaanInput {
   jadwalId: number;
@@ -18,6 +19,12 @@ export interface CancelMabaPermintaanInput {
 }
 
 const mabaPermintaanInclude = {
+  maba: {
+    select: {
+      id: true,
+      nama: true,
+    },
+  },
   warga: {
     select: {
       id: true,
@@ -184,7 +191,17 @@ export async function createMabaPermintaan(
     { maxWait: 10000, timeout: 15000 }
   );
 
-  return serializeMabaPermintaan(created);
+  const serialized = serializeMabaPermintaan(created);
+
+  await createNotificationSafe({
+    userId: created.wargaId,
+    judul: "Permintaan MIT Baru",
+    pesan: `${created.maba.nama} mengajukan permintaan MIT pada ${serialized.jadwal.tanggal} (${serialized.jadwal.jamMulai}-${serialized.jadwal.jamSelesai}).`,
+    tipe: NotifikasiTipe.REQUEST,
+    refPermintaanId: created.id,
+  });
+
+  return serialized;
 }
 
 export async function listMabaPermintaan(
@@ -311,5 +328,15 @@ export async function cancelMabaPermintaan(
     { maxWait: 10000, timeout: 15000 }
   );
 
-  return serializeMabaPermintaan(updated);
+  const serialized = serializeMabaPermintaan(updated);
+
+  await createNotificationSafe({
+    userId: updated.wargaId,
+    judul: "Permintaan MIT Dibatalkan",
+    pesan: `${updated.maba.nama} membatalkan permintaan MIT${alasan ? `: ${alasan}` : "."}`,
+    tipe: NotifikasiTipe.CANCELLED,
+    refPermintaanId: updated.id,
+  });
+
+  return serialized;
 }
