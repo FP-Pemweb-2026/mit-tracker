@@ -4,6 +4,8 @@ import { z } from "zod";
 import { AppError, parseIntParam, sendSuccess } from "../lib/http";
 import {
   approveWargaPermintaan,
+  cancelWargaPermintaan,
+  completeWargaPermintaan,
   listWargaPermintaan,
   rejectWargaPermintaan,
 } from "../services/warga-permintaan.service";
@@ -30,6 +32,18 @@ const rejectPermintaanSchema = z.object({
     .trim()
     .min(1, "alasan penolakan wajib diisi")
     .max(1000, "alasan penolakan maksimal 1000 karakter"),
+});
+
+const completePermintaanSchema = z.object({
+  ttdDigitalUrl: z.string().trim().nullable().optional(),
+});
+
+const cancelWargaPermintaanSchema = z.object({
+  alasan: z
+    .string("alasan pembatalan wajib diisi")
+    .trim()
+    .min(1, "alasan pembatalan wajib diisi")
+    .max(1000, "alasan pembatalan maksimal 1000 karakter"),
 });
 
 function parseOptionalStatus(raw: unknown): PermintaanStatus | undefined {
@@ -81,4 +95,22 @@ export async function patchRejectWargaPermintaan(req: Request, res: Response) {
   const body = rejectPermintaanSchema.parse(req.body ?? {});
   const data = await rejectWargaPermintaan(req.user!.id, id, body);
   return sendSuccess(res, data, "Permintaan MIT berhasil ditolak");
+}
+
+export async function patchCompleteWargaPermintaan(req: Request, res: Response) {
+  const id = parseIntParam(req.params.id, "id");
+  const body = completePermintaanSchema.parse(req.body ?? {});
+  const data = await completeWargaPermintaan(
+    { id: req.user!.id, role: req.user!.role },
+    id,
+    body
+  );
+  return sendSuccess(res, data, "Pertemuan MIT berhasil dikonfirmasi selesai");
+}
+
+export async function patchCancelWargaPermintaan(req: Request, res: Response) {
+  const id = parseIntParam(req.params.id, "id");
+  const body = cancelWargaPermintaanSchema.parse(req.body ?? {});
+  const data = await cancelWargaPermintaan(req.user!.id, id, body);
+  return sendSuccess(res, data, "Jadwal MIT berhasil dibatalkan");
 }
