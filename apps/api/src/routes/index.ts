@@ -10,6 +10,7 @@ import {
 import { mabaJadwalRouter } from "./maba-jadwal.routes";
 import { mabaPermintaanRouter } from "./maba-permintaan.routes";
 import { mingguAdminRouter, mingguPublicRouter } from "./minggu.routes";
+import { todoRouter } from "./todo.routes";
 import { wargaJadwalRouter } from "./warga-jadwal.routes";
 import { wargaPermintaanRouter } from "./warga-permintaan.routes";
 
@@ -27,3 +28,4 @@ apiRouter.use("/warga/jadwal", wargaJadwalRouter);
 apiRouter.use("/warga/permintaan", wargaPermintaanRouter);
 apiRouter.use("/maba/jadwal", mabaJadwalRouter);
 apiRouter.use("/maba/permintaan", mabaPermintaanRouter);
+apiRouter.use("/todo", todoRouter);

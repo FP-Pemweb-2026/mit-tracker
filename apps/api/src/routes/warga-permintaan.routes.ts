@@ -3,6 +3,8 @@ import { Router } from "express";
 import {
   getWargaPermintaanList,
   patchApproveWargaPermintaan,
+  patchCancelWargaPermintaan,
+  patchCompleteWargaPermintaan,
   patchRejectWargaPermintaan,
 } from "../controllers/warga-permintaan.controller";
 import { asyncHandler } from "../lib/http";
@@ -22,4 +24,14 @@ wargaPermintaanRouter.patch(
   "/:id/reject",
   requireRole(Role.WARGA),
   asyncHandler(patchRejectWargaPermintaan)
+);
+wargaPermintaanRouter.patch(
+  "/:id/complete",
+  requireRole(Role.WARGA, Role.ADMIN),
+  asyncHandler(patchCompleteWargaPermintaan)
+);
+wargaPermintaanRouter.patch(
+  "/:id/cancel",
+  requireRole(Role.WARGA),
+  asyncHandler(patchCancelWargaPermintaan)
 );

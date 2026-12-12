@@ -1,4 +1,4 @@
-import { JadwalStatus, PermintaanStatus, type Prisma } from "@prisma/client";
+import { JadwalStatus, PermintaanStatus, Role, type Prisma } from "@prisma/client";
 import { AppError } from "../lib/http";
 import { prisma } from "../lib/prisma";
 import { formatIsoDate } from "../routes/minggu.routes";
@@ -17,6 +17,59 @@ export interface ApproveWargaPermintaanInput {
 
 export interface RejectWargaPermintaanInput {
   alasan: string;
+}
+
+export interface CompleteWargaPermintaanInput {
+  ttdDigitalUrl?: string | null;
+}
+
+export interface CancelWargaPermintaanInput {
+  alasan: string;
+}
+
+const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
+const MAX_SIGNATURE_BYTES = 500 * 1024;
+const BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
+
+function assertValidSignatureDataUrl(raw: string | null | undefined): string | null {
+  if (raw === undefined || raw === null) return null;
+  const trimmed = raw.trim();
+  if (trimmed === "") return null;
+
+  if (!trimmed.startsWith(PNG_DATA_URL_PREFIX)) {
+    throw new AppError(422, "Format ttdDigitalUrl tidak valid", [
+      {
+        field: "ttdDigitalUrl",
+        message: "ttdDigitalUrl wajib diawali dengan data:image/png;base64,",
+      },
+    ]);
+  }
+
+  const base64Body = trimmed.slice(PNG_DATA_URL_PREFIX.length);
+  if (base64Body.length === 0 || base64Body.length % 4 !== 0 || !BASE64_RE.test(base64Body)) {
+    throw new AppError(422, "Payload base64 ttdDigitalUrl tidak valid", [
+      { field: "ttdDigitalUrl", message: "Isi base64 tanda tangan tidak valid" },
+    ]);
+  }
+
+  const decodedBytes = Buffer.byteLength(base64Body, "base64");
+  if (decodedBytes > MAX_SIGNATURE_BYTES) {
+    throw new AppError(422, "Ukuran ttdDigitalUrl melebihi batas maksimal 500KB", [
+      {
+        field: "ttdDigitalUrl",
+        message: "Ukuran tanda tangan digital maksimal 500KB",
+      },
+    ]);
+  }
+
+  return trimmed;
+}
+
+function getSlotStartDateTime(tanggal: Date, jamMulai: string): Date {
+  const isoDate = formatIsoDate(tanggal);
+  const [year, month, day] = isoDate.split("-").map(Number);
+  const [hour, minute] = jamMulai.split(":").map(Number);
+  return new Date(year!, month! - 1, day!, hour!, minute!, 0, 0);
 }
 
 export const wargaPermintaanInclude = {
@@ -296,6 +349,176 @@ export async function rejectWargaPermintaan(
         },
         include: wargaPermintaanInclude,
       });
+    },
+    { maxWait: 10000, timeout: 15000 }
+  );
+
+  return serializeWargaPermintaan(updated);
+}
+
+export async function completeWargaPermintaan(
+  actor: { id: number; role: Role },
+  permintaanId: number,
+  input: CompleteWargaPermintaanInput
+) {
+  const ttdDigitalUrl = assertValidSignatureDataUrl(input.ttdDigitalUrl);
+
+  const existing = await prisma.permintaanMit.findUnique({
+    where: { id: permintaanId },
+    select: { id: true, wargaId: true, jadwalId: true },
+  });
+
+  if (!existing) {
+    throw new AppError(404, "Permintaan MIT tidak ditemukan");
+  }
+
+  if (actor.role !== Role.ADMIN && existing.wargaId !== actor.id) {
+    throw new AppError(
+      403,
+      "Anda tidak memiliki izin untuk mengonfirmasi selesai permintaan milik warga lain"
+    );
+  }
+
+  const completedAt = new Date();
+
+  const updated = await prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(-1::int, ${existing.jadwalId}::int)`;
+
+      const current = await tx.permintaanMit.findUnique({
+        where: { id: permintaanId },
+        select: {
+          id: true,
+          status: true,
+          mingguId: true,
+          waktuPertemuanFinal: true,
+        },
+      });
+
+      if (!current) {
+        throw new AppError(404, "Permintaan MIT tidak ditemukan");
+      }
+
+      if (current.status !== PermintaanStatus.APPROVED) {
+        throw new AppError(
+          409,
+          "Hanya permintaan berstatus APPROVED yang dapat dikonfirmasi selesai"
+        );
+      }
+
+      const refDateOnly = extractUtcDateOnly(current.waktuPertemuanFinal ?? completedAt);
+      const matchedMinggu = await tx.mingguMit.findFirst({
+        where: {
+          tanggalMulai: { lte: refDateOnly },
+          tanggalSelesai: { gte: refDateOnly },
+        },
+        select: { id: true },
+      });
+
+      return tx.permintaanMit.update({
+        where: { id: permintaanId },
+        data: {
+          status: PermintaanStatus.COMPLETED,
+          completedAt,
+          ttdDigitalUrl,
+          mingguId: matchedMinggu?.id ?? current.mingguId,
+        },
+        include: wargaPermintaanInclude,
+      });
+    },
+    { maxWait: 10000, timeout: 15000 }
+  );
+
+  return serializeWargaPermintaan(updated);
+}
+
+export async function cancelWargaPermintaan(
+  wargaId: number,
+  permintaanId: number,
+  input: CancelWargaPermintaanInput
+) {
+  const alasan = input.alasan.trim();
+  if (!alasan) {
+    throw new AppError(422, "Alasan pembatalan wajib diisi", [
+      { field: "alasan", message: "alasan pembatalan tidak boleh kosong" },
+    ]);
+  }
+
+  const existing = await prisma.permintaanMit.findUnique({
+    where: { id: permintaanId },
+    select: { id: true, wargaId: true, jadwalId: true },
+  });
+
+  if (!existing) {
+    throw new AppError(404, "Permintaan MIT tidak ditemukan");
+  }
+
+  if (existing.wargaId !== wargaId) {
+    throw new AppError(
+      403,
+      "Anda tidak memiliki izin untuk membatalkan permintaan milik warga lain"
+    );
+  }
+
+  const updated = await prisma.$transaction(
+    async (tx) => {
+      await tx.$executeRaw`SELECT pg_advisory_xact_lock(-1::int, ${existing.jadwalId}::int)`;
+
+      const current = await tx.permintaanMit.findUnique({
+        where: { id: permintaanId },
+        include: { jadwal: true },
+      });
+
+      if (!current) {
+        throw new AppError(404, "Permintaan MIT tidak ditemukan");
+      }
+
+      if (current.status === PermintaanStatus.COMPLETED) {
+        throw new AppError(400, "Permintaan yang sudah selesai tidak dapat dibatalkan");
+      }
+
+      if (current.status !== PermintaanStatus.APPROVED) {
+        throw new AppError(409, "Hanya jadwal berstatus APPROVED yang dapat dibatalkan warga");
+      }
+
+      const meetingTime =
+        current.waktuPertemuanFinal ??
+        getSlotStartDateTime(current.jadwal.tanggal, current.jadwal.jamMulai);
+
+      if (meetingTime.getTime() <= Date.now()) {
+        throw new AppError(
+          400,
+          "Jadwal yang sudah melewati waktu pertemuan tidak dapat dibatalkan"
+        );
+      }
+
+      const cancelled = await tx.permintaanMit.update({
+        where: { id: permintaanId },
+        data: {
+          status: PermintaanStatus.CANCELLED,
+          alasanTolakAtauBatal: alasan,
+        },
+        include: wargaPermintaanInclude,
+      });
+
+      if (current.jadwal.status === JadwalStatus.FULL) {
+        const remainingFilled = await tx.permintaanMit.count({
+          where: {
+            jadwalId: current.jadwalId,
+            status: { in: [PermintaanStatus.APPROVED, PermintaanStatus.COMPLETED] },
+          },
+        });
+
+        if (remainingFilled < current.jadwal.kuotaMaks) {
+          await tx.jadwalKetersediaan.update({
+            where: { id: current.jadwalId },
+            data: { status: JadwalStatus.OPEN },
+          });
+          cancelled.jadwal.status = JadwalStatus.OPEN;
+        }
+      }
+
+      return cancelled;
     },
     { maxWait: 10000, timeout: 15000 }
   );
