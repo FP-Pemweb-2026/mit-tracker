@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -69,8 +70,28 @@ const STATUS_TABS: Array<{
   },
 ];
 
+const STATUS_TAB_VALUES = STATUS_TABS.map((tab) => tab.value);
+
+function isPermintaanStatus(value: string | null): value is PermintaanStatus {
+  return value !== null && (STATUS_TAB_VALUES as string[]).includes(value);
+}
+
 export function MabaPermintaanManager() {
-  const [activeTab, setActiveTab] = useState<PermintaanStatus>("PENDING");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const tabParam = searchParams.get("tab");
+  const activeTab: PermintaanStatus = isPermintaanStatus(tabParam)
+    ? tabParam
+    : "PENDING";
+
+  function handleTabChange(next: PermintaanStatus) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", next);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }
+
   const [mingguList, setMingguList] = useState<MingguMitSummary[]>([]);
   const [selectedMingguId, setSelectedMingguId] = useState<string>("");
 
@@ -244,7 +265,7 @@ export function MabaPermintaanManager() {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setActiveTab(tab.value)}
+                  onClick={() => handleTabChange(tab.value)}
                   style={
                     active
                       ? {

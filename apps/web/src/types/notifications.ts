@@ -18,7 +18,7 @@ export interface NotificationItem {
   judul: string;
   pesan: string;
   tipe: NotificationType;
-  refPermintaanId: number | null;
+  refPertemuanId: number | null;
   isRead: boolean;
   createdAt: string;
 }

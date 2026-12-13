@@ -59,21 +59,34 @@ function resolveNotificationTargetPath(
   const normalized = normalizeNotificationType(item.tipe);
 
   if (role === "WARGA") {
-    if (
-      normalized === "REQUEST" ||
-      normalized === "CANCELLED" ||
-      normalized === "REJECTED"
-    ) {
-      return "/warga/request";
+    switch (normalized) {
+      case "REQUEST":
+        return "/warga/request?tab=PENDING";
+      case "APPROVED":
+        return "/warga/request?tab=APPROVED";
+      case "REJECTED":
+        return "/warga/request?tab=REJECTED";
+      case "CANCELLED":
+        return "/warga/request?tab=CANCELLED";
+      default:
+        return "/warga";
     }
-    return "/warga";
   }
 
   if (role === "MABA") {
-    if (normalized === "COMPLETED" || normalized === "REMINDER") {
-      return "/maba";
+    switch (normalized) {
+      case "APPROVED":
+        return "/maba/permintaan?tab=APPROVED";
+      case "REJECTED":
+        return "/maba/permintaan?tab=REJECTED";
+      case "CANCELLED":
+        return "/maba/permintaan?tab=CANCELLED";
+      case "COMPLETED":
+      case "REMINDER":
+        return "/maba";
+      default:
+        return "/maba/permintaan?tab=PENDING";
     }
-    return "/maba/permintaan";
   }
 
   return "/admin";
@@ -380,7 +393,11 @@ export function NotificationBell() {
             row.id === item.id ? { ...row, isRead: true } : row,
           ),
         );
-        setUnreadCount((prev) => Math.max(0, prev - 1));
+        // Do NOT decrement locally: the server publishes an SSE "read" event
+        // carrying the authoritative unreadCount, so subtracting again would
+        // double-count (3 -> 1 instead of 3 -> 2). Reconcile instead so the
+        // badge is also correct when the stream is unavailable.
+        void fetchNotifications(false);
       } catch {
         // Keep popover usable even if markRead fails
       } finally {

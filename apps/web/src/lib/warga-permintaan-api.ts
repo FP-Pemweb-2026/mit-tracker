@@ -8,7 +8,7 @@ import type {
 } from "@/types/warga-permintaan";
 
 export function fetchWargaPermintaan(
-  status: PermintaanStatus = "PENDING",
+  status?: PermintaanStatus,
 ): Promise<WargaPermintaanItem[]> {
   return apiClient.get<WargaPermintaanItem[]>("/warga/permintaan", {
     params: { status },
