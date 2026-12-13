@@ -91,15 +91,75 @@ export function WargaJadwalManager() {
   }, []);
 
   useEffect(() => {
-    void loadMinggu();
-  }, [loadMinggu]);
+    let active = true;
+
+    async function run() {
+      try {
+        const items = await fetchMingguList();
+        if (!active) return;
+        setMingguList(items);
+        setMingguError(null);
+
+        setSelectedMingguId((prev) => {
+          if (prev !== null && items.some((m) => m.id === prev)) {
+            return prev;
+          }
+          const activeWeekItem = items.find((m) => m.isActive);
+          return activeWeekItem?.id ?? items[0]?.id ?? null;
+        });
+      } catch (error) {
+        if (!active) return;
+        const msg = isApiError(error)
+          ? error.message
+          : "Gagal memuat daftar minggu MIT.";
+        setMingguError(msg);
+      } finally {
+        if (active) {
+          setLoadingMinggu(false);
+        }
+      }
+    }
+
+    void run();
+
+    return () => {
+      active = false;
+    };
+  }, []);
 
   useEffect(() => {
     if (selectedMingguId === null) {
       return;
     }
-    void loadSlots(selectedMingguId);
-  }, [selectedMingguId, loadSlots]);
+
+    let active = true;
+    const targetMingguId = selectedMingguId;
+
+    async function run() {
+      try {
+        const data = await fetchWargaJadwal(targetMingguId);
+        if (!active) return;
+        setSlots(data);
+        setSlotsError(null);
+      } catch (error) {
+        if (!active) return;
+        const msg = isApiError(error)
+          ? error.message
+          : "Gagal memuat daftar jadwal ketersediaan.";
+        setSlotsError(msg);
+      } finally {
+        if (active) {
+          setLoadingSlots(false);
+        }
+      }
+    }
+
+    void run();
+
+    return () => {
+      active = false;
+    };
+  }, [selectedMingguId]);
 
   const visibleSlots = useMemo(
     () => (selectedMingguId === null ? [] : slots),
@@ -322,7 +382,11 @@ export function WargaJadwalManager() {
               <select
                 id="filter-minggu-mit"
                 value={selectedMingguId ?? ""}
-                onChange={(e) => setSelectedMingguId(Number(e.target.value))}
+                onChange={(e) => {
+                  setLoadingSlots(true);
+                  setSlotsError(null);
+                  setSelectedMingguId(Number(e.target.value));
+                }}
                 className="mit-input h-10 w-full max-w-md cursor-pointer px-3 text-sm font-medium"
               >
                 {mingguList.map((minggu) => (
