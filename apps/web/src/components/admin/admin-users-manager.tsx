@@ -205,17 +205,15 @@ export function AdminUsersManager() {
     showToast(`Akun "${updated.nama}" berhasil diperbarui.`, "success");
   }
 
-  async function handleConfirmDelete(id: number) {
-    try {
-      await adminUsersApi.remove(id);
-      setUsers((prev) => prev.filter((item) => item.id !== id));
-      showToast("Akun pengguna berhasil dihapus.", "success");
-    } catch (error) {
-      if (isApiError(error)) {
-        showToast(error.message, "error");
-      }
-      throw error;
-    }
+  async function handleConfirmDelete(id: number, force = false) {
+    await adminUsersApi.remove(id, force);
+    setUsers((prev) => prev.filter((item) => item.id !== id));
+    showToast(
+      force
+        ? "Akun beserta seluruh data terkait berhasil dihapus."
+        : "Akun pengguna berhasil dihapus.",
+      "success",
+    );
   }
 
   async function handleImportCsv(file: File): Promise<CsvImportResult> {

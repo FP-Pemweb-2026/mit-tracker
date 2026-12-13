@@ -194,4 +194,62 @@ describe("Admin Users CRUD & CSV Import API (#27 + Angkatan)", () => {
     });
     expect(imp1.angkatan).toBe(2023);
   });
+
+  it("force-deletes a user and cascades related availability history", async () => {
+    const kelompokA = await prisma.kelompokWarga.findUniqueOrThrow({
+      where: { namaKelompok: "Kelompok A" },
+    });
+    const createRes = await fetch(`${baseUrl}/api/v1/admin/users`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        nimNrp: "5027249902",
+        nama: "Force Delete Warga",
+        email: "forcedel@test-import.local",
+        password: "password123",
+        role: "WARGA",
+        kelompokId: kelompokA.id,
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()).data;
+
+    const minggu1 = await prisma.mingguMit.findUniqueOrThrow({
+      where: { nomorMinggu: 1 },
+    });
+    const keter = await prisma.ketersediaanMingguan.create({
+      data: {
+        ownerWargaId: created.id,
+        mingguId: minggu1.id,
+        updatedById: created.id,
+        isAvailable: true,
+      },
+    });
+
+    // Non-force delete still blocked with 409.
+    const blocked = await fetch(`${baseUrl}/api/v1/admin/users/${created.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(blocked.status).toBe(409);
+
+    // Force delete cascades related availability and removes the user.
+    const forceDel = await fetch(
+      `${baseUrl}/api/v1/admin/users/${created.id}?force=true`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }
+    );
+    expect(forceDel.status).toBe(200);
+    expect(
+      await prisma.user.findUnique({ where: { id: created.id } })
+    ).toBeNull();
+    expect(
+      await prisma.ketersediaanMingguan.findUnique({ where: { id: keter.id } })
+    ).toBeNull();
+  });
 });
