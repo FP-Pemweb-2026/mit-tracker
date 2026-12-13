@@ -204,9 +204,9 @@ export function DashboardShell({
       {/* 1. STICKY TOP BAR */}
       <header
         style={{ background: "var(--topbar-grad)" }}
-        className="sticky top-0 z-40 flex h-[56px] shrink-0 items-center justify-between gap-2.5 border-b border-white/15 px-3 text-white shadow-[0_6px_22px_-8px_rgba(12,20,30,0.42)] sm:px-5"
+        className="sticky top-0 z-40 flex h-[56px] shrink-0 items-center justify-between gap-2 border-b border-white/15 px-3 text-white shadow-[0_6px_22px_-8px_rgba(12,20,30,0.42)] sm:px-5"
       >
-        <div className="flex min-w-0 items-center gap-2.5">
+        <div className="flex min-w-0 items-center gap-2 sm:gap-2.5">
           <button
             type="button"
             onClick={handleMenuToggle}
@@ -216,16 +216,16 @@ export function DashboardShell({
             <Menu className="h-4 w-4" />
           </button>
 
-          <Link href={homeHref} className="flex shrink-0 items-center gap-2">
+          <Link href={homeHref} className="flex min-w-0 shrink-0 items-center gap-2">
             <MitLogo variant="glass" size={30} />
-            <span className="text-xl font-bold leading-none tracking-tight text-white">
+            <span className="text-lg sm:text-xl font-bold leading-none tracking-tight text-white">
               MIT
             </span>
-            <TypingTrackerBadge />
+            <TypingTrackerBadge className="hidden sm:inline-flex" />
           </Link>
         </div>
 
-        <div className="flex shrink-0 items-center gap-2">
+        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
           {/* Day / Moonlight Mode Toggle (Icon-only) */}
           <button
             type="button"
@@ -243,7 +243,8 @@ export function DashboardShell({
           {/* Profile Pill */}
           <Link
             href="/profil"
-            className="flex h-9 items-center gap-2 rounded-full border border-white/20 bg-white/12 pl-1.5 pr-2.5 transition-colors hover:bg-white/22"
+            aria-label={user?.nama ? `Profil ${user.nama}` : "Profil"}
+            className="flex h-9 w-9 items-center justify-center gap-2 rounded-full border border-white/20 bg-white/12 transition-colors hover:bg-white/22 lg:w-auto lg:pl-1.5 lg:pr-2.5"
           >
             <span className="flex h-6 w-6 items-center justify-center rounded-full bg-gradient-to-br from-[#F1F8FD] to-[#C6DFEE] font-mono text-[11px] font-bold text-[#243342]">
               {initials}
