@@ -186,4 +186,84 @@ describe("Kelompok Warga API (v2.1 cross-angkatan + PIC + rules)", () => {
     });
     expect(delOk.status).toBe(200);
   });
+
+  it("lets WARGA view and edit their own kelompok (no rename, PIC must be member)", async () => {
+    const wargaToken = await login("siti.warga@mit.local");
+    const kb = await prisma.kelompokWarga.findUniqueOrThrow({
+      where: { namaKelompok: "Kelompok B" },
+    });
+    const original = {
+      kontakPic: kb.kontakPic,
+      rules: kb.rules,
+      deskripsi: kb.deskripsi,
+    };
+
+    try {
+      const mine = await fetch(`${baseUrl}/api/v1/kelompok-warga/mine`, {
+        headers: { Authorization: `Bearer ${wargaToken}` },
+      });
+      expect(mine.status).toBe(200);
+      expect((await mine.json()).data.namaKelompok).toBe("Kelompok B");
+
+      // Rename by warga -> 400
+      const rename = await fetch(`${baseUrl}/api/v1/kelompok-warga/mine`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${wargaToken}`,
+        },
+        body: JSON.stringify({ namaKelompok: "Nama Baru" }),
+      });
+      expect(rename.status).toBe(400);
+
+      // PIC must be a member of the same kelompok -> 422
+      const andi = await prisma.user.findUniqueOrThrow({
+        where: { email: "andi.warga@mit.local" },
+      });
+      const badPic = await fetch(`${baseUrl}/api/v1/kelompok-warga/mine`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${wargaToken}`,
+        },
+        body: JSON.stringify({ picUserId: andi.id }),
+      });
+      expect(badPic.status).toBe(422);
+
+      // MABA cannot self-edit -> 403
+      const asMaba = await fetch(`${baseUrl}/api/v1/kelompok-warga/mine`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${mabaToken}`,
+        },
+        body: JSON.stringify({ rules: "x" }),
+      });
+      expect(asMaba.status).toBe(403);
+
+      // Valid edit -> 200, name unchanged
+      const ok = await fetch(`${baseUrl}/api/v1/kelompok-warga/mine`, {
+        method: "PATCH",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${wargaToken}`,
+        },
+        body: JSON.stringify({
+          kontakPic: "wa.me/628111",
+          rules: "Rules baru",
+          deskripsi: "Deskripsi baru",
+        }),
+      });
+      expect(ok.status).toBe(200);
+      const okBody = (await ok.json()).data;
+      expect(okBody.namaKelompok).toBe("Kelompok B");
+      expect(okBody.kontakPic).toBe("wa.me/628111");
+      expect(okBody.rules).toBe("Rules baru");
+    } finally {
+      await prisma.kelompokWarga.update({
+        where: { id: kb.id },
+        data: original,
+      });
+    }
+  });
 });

@@ -43,6 +43,7 @@ const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
     { code: "01", label: "Dashboard To-Do", href: "/warga", exact: true },
     { code: "02", label: "Ketersediaan Saya", href: "/warga/jadwal" },
     { code: "03", label: "Request Masuk", href: "/warga/request" },
+    { code: "04", label: "Kelompok Saya", href: "/warga/kelompok" },
   ],
   ADMIN: [
     { code: "01", label: "Monitoring Warga", href: "/admin", exact: true },
