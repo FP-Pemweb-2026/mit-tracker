@@ -143,15 +143,15 @@ export function TodoReminderCard({
             background: "var(--card-soft-bg)",
             borderColor: "var(--divider)",
           }}
-          className="flex shrink-0 items-center justify-between gap-2 border-b px-4 py-3"
+          className="flex shrink-0 flex-wrap items-center justify-between gap-2 border-b px-3.5 py-3 sm:px-4"
         >
-          <span className="vec-badge font-mono text-[11px] font-bold uppercase tracking-wider">
-            <Calendar className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
+          <span className="vec-badge shrink-0 whitespace-nowrap font-mono text-[10.5px] sm:text-[11px] font-bold uppercase tracking-wider">
+            <Calendar className="h-3.5 w-3.5 shrink-0 text-[var(--sky-deep)]" />
             <span>JADWAL MENDATANG</span>
           </span>
 
-          <div className="flex items-center gap-2">
-            <span className="font-mono text-[11px] font-bold text-[var(--text-secondary)]">
+          <div className="flex shrink-0 items-center gap-2">
+            <span className="whitespace-nowrap font-mono text-[11px] font-bold text-[var(--text-secondary)]">
               {loading ? "..." : `${items.length} DISETUJUI`}
             </span>
             <button

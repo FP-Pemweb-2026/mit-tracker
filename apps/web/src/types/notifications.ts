@@ -1,4 +1,10 @@
 export type NotificationType =
+  | "REQUEST"
+  | "APPROVED"
+  | "REJECTED"
+  | "CANCELLED"
+  | "REMINDER"
+  | "COMPLETED"
   | "REQUEST_BARU"
   | "REQUEST_ACC"
   | "REQUEST_DITOLAK"
@@ -25,3 +31,9 @@ export interface NotificationsListResponse {
 export interface MarkAllNotificationsReadResponse {
   updatedCount: number;
 }
+
+export type NotificationStreamEvent =
+  | { type: "snapshot"; unreadCount: number; items: NotificationItem[] }
+  | { type: "created"; unreadCount: number; item: NotificationItem }
+  | { type: "read"; unreadCount: number; notificationId: number }
+  | { type: "read_all"; unreadCount: number };

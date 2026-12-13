@@ -3,6 +3,7 @@ import type { Server } from "node:http";
 import { JadwalStatus, NotifikasiTipe, Role } from "@prisma/client";
 import { createApp } from "../src/app";
 import { prisma } from "../src/lib/prisma";
+import { createNotificationSafe } from "../src/services/notifications.service";
 
 let server: Server;
 let baseUrl = "";
@@ -307,5 +308,72 @@ describe("Notifications In-App & Auto-Triggers API (#29)", () => {
       headers: { Authorization: `Bearer ${mabaToken}` },
     });
     expect((await afterReadAll.json()).data.unreadCount).toBe(0);
+  });
+
+  it("streams real-time snapshot and created events over SSE", async () => {
+    const controller = new AbortController();
+    const res = await fetch(`${baseUrl}/api/v1/notifications/stream?limit=10`, {
+      headers: {
+        Authorization: `Bearer ${wargaToken}`,
+        Accept: "text/event-stream",
+      },
+      signal: controller.signal,
+    });
+
+    expect(res.status).toBe(200);
+    expect(res.headers.get("content-type")).toContain("text/event-stream");
+    expect(res.headers.get("x-accel-buffering")).toBe("no");
+    expect(res.body).not.toBeNull();
+
+    const reader = res.body!.getReader();
+    const decoder = new TextDecoder();
+    let buffer = "";
+    const events: Array<{ type: string; unreadCount: number; item?: { judul: string } }> = [];
+
+    async function readNextEvent() {
+      while (true) {
+        const idx = buffer.indexOf("\n\n");
+        if (idx !== -1) {
+          const block = buffer.slice(0, idx);
+          buffer = buffer.slice(idx + 2);
+          const dataLine = block
+            .split("\n")
+            .find((line) => line.startsWith("data:"));
+          if (dataLine) {
+            return JSON.parse(dataLine.slice(5).trim()) as {
+              type: string;
+              unreadCount: number;
+              item?: { judul: string };
+            };
+          }
+          continue;
+        }
+        const { value, done } = await reader.read();
+        if (done) throw new Error("Stream ended before receiving event");
+        buffer += decoder.decode(value, { stream: true });
+      }
+    }
+
+    try {
+      const snapshot = await readNextEvent();
+      events.push(snapshot);
+      expect(snapshot.type).toBe("snapshot");
+
+      await createNotificationSafe({
+        userId: wargaId,
+        judul: "SSE Realtime Test",
+        pesan: "Notifikasi uji SSE langsung diterima.",
+        tipe: NotifikasiTipe.REQUEST,
+      });
+
+      const created = await readNextEvent();
+      events.push(created);
+      expect(created.type).toBe("created");
+      expect(created.item?.judul).toBe("SSE Realtime Test");
+      expect(created.unreadCount).toBe(snapshot.unreadCount + 1);
+    } finally {
+      controller.abort();
+      await reader.cancel().catch(() => {});
+    }
   });
 });

@@ -130,7 +130,7 @@ export default function WargaDashboardPage() {
           <CelestialBackdrop compact />
           <div className="relative z-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
             <div className="space-y-1.5">
-              <span className="vec-badge font-mono text-[11px] font-bold uppercase tracking-wider">
+              <span className="vec-badge font-mono text-[10px] sm:text-[11px] font-bold uppercase tracking-normal sm:tracking-wider">
                 <span>
                   MIT &apos;26 · WARGA
                   {user?.kelompok?.namaKelompok

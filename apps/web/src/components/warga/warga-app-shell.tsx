@@ -133,7 +133,7 @@ export function WargaAppShell({
             <span className="text-lg font-bold tracking-tight text-white">
               MIT
             </span>
-            <span className="rounded-full border border-white/35 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
+            <span className="hidden sm:inline-flex rounded-full border border-white/35 bg-white/10 px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-white">
               TRACKER
             </span>
           </Link>
@@ -147,17 +147,17 @@ export function WargaAppShell({
             aria-label={
               isMoonlight ? "Ganti ke tema Day" : "Ganti ke tema Moonlight"
             }
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-white transition-colors duration-150 hover:bg-white/20"
+            className="inline-flex h-9 w-9 cursor-pointer items-center justify-center gap-1.5 rounded-full border border-white/25 bg-white/10 font-mono text-[11px] font-bold uppercase tracking-wider text-white transition-colors duration-150 hover:bg-white/20 sm:w-auto sm:px-3 sm:py-1.5"
           >
             {isMoonlight ? (
               <>
                 <Sun className="h-3.5 w-3.5" />
-                <span>DAY</span>
+                <span className="hidden sm:inline">DAY</span>
               </>
             ) : (
               <>
                 <Moon className="h-3.5 w-3.5" />
-                <span>MOONLIGHT</span>
+                <span className="hidden sm:inline">MOONLIGHT</span>
               </>
             )}
           </button>
