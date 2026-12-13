@@ -7,9 +7,14 @@ import {
   kelompokWargaAdminRouter,
   kelompokWargaPublicRouter,
 } from "./kelompok-warga.routes";
+import { mabaDashboardRouter } from "./maba-dashboard.routes";
 import { mabaJadwalRouter } from "./maba-jadwal.routes";
+import { mabaPermintaanRouter } from "./maba-permintaan.routes";
 import { mingguAdminRouter, mingguPublicRouter } from "./minggu.routes";
+import { notificationsRouter } from "./notifications.routes";
+import { todoRouter } from "./todo.routes";
 import { wargaJadwalRouter } from "./warga-jadwal.routes";
+import { wargaPermintaanRouter } from "./warga-permintaan.routes";
 
 export const apiRouter = Router();
 
@@ -22,4 +27,9 @@ apiRouter.use("/admin/export", adminExportRouter);
 apiRouter.use("/admin/users", adminUsersRouter);
 apiRouter.use("/admin", adminReportingRouter);
 apiRouter.use("/warga/jadwal", wargaJadwalRouter);
+apiRouter.use("/warga/permintaan", wargaPermintaanRouter);
 apiRouter.use("/maba/jadwal", mabaJadwalRouter);
+apiRouter.use("/maba/permintaan", mabaPermintaanRouter);
+apiRouter.use("/maba", mabaDashboardRouter);
+apiRouter.use("/todo", todoRouter);
+apiRouter.use("/notifications", notificationsRouter);

@@ -75,7 +75,7 @@ export function WargaAppShell({
   children,
 }: WargaAppShellProps) {
   const { user, logout } = useAuth();
-  const { isMoonlight, toggleTheme } = useTheme();
+  const { isDark: isMoonlight, toggleTheme } = useTheme();
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [loggingOut, setLoggingOut] = useState(false);
 

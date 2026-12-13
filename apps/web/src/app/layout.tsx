@@ -26,6 +26,8 @@ export const metadata: Metadata = {
   description: "Sistem pelacakan dan penjadwalan Mentoring IT (MIT)",
 };
 
+const THEME_INIT_SCRIPT = `(function(){try{var t=localStorage.getItem("mit-tracker-theme");if(t==="dark"){document.documentElement.setAttribute("data-theme","dark");document.documentElement.classList.add("dark");}else{document.documentElement.setAttribute("data-theme","light");document.documentElement.classList.remove("dark");}}catch(e){}})();`;
+
 export default function RootLayout({
   children,
 }: Readonly<{
@@ -34,10 +36,14 @@ export default function RootLayout({
   return (
     <html
       lang="id"
+      data-theme="light"
       suppressHydrationWarning
       className={`${spaceGrotesk.variable} ${spaceMono.variable} ${youngSerif.variable} h-full antialiased`}
     >
-      <body className="min-h-full flex flex-col font-sans bg-[var(--canvas-bg)] text-[var(--ink)] transition-colors duration-150">
+      <head>
+        <script dangerouslySetInnerHTML={{ __html: THEME_INIT_SCRIPT }} />
+      </head>
+      <body className="min-h-full flex flex-col">
         <AppProviders>{children}</AppProviders>
       </body>
     </html>

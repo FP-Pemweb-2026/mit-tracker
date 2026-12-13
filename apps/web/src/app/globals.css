@@ -11,7 +11,6 @@
   --font-mono: var(--font-space-mono), ui-monospace, monospace;
   --font-serif: var(--font-young-serif), Georgia, serif;
   --font-heading: var(--font-space-grotesk), system-ui, sans-serif;
-
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
@@ -51,171 +50,165 @@
 }
 
 /* =====================================================================
-   LIGHT MODE — "DAY" (Sky Blue #73B0D0 + Cool Light Gray)
+   LIGHT MODE — "DAY" (Logo Sky Blue #73B0D0 + Cool Light Gray)
    ===================================================================== */
 :root,
 [data-theme="light"] {
-  /* Brand & Accent */
-  --sky-logo: #73B0D0;
-  --sky-deep: #4A8DB3;
-  --sky-soft: #B9D9EB;
-  --sky-pale: #EBF5FA;
+  /* MIT Tracker Vector Palette */
+  --sky-logo: #73b0d0;
+  --sky-deep: #4a8db3;
+  --sky-soft: #b9d9eb;
+  --sky-pale: #ebf5fa;
 
-  /* Text Hierarchy */
   --text-primary: #243342;
-  --text-secondary: #586B7D;
-  --text-muted: #7C8E9F;
+  --text-secondary: #586b7d;
+  --text-muted: #7c8e9f;
 
-  /* Canvas & Global Chrome */
-  --bg-base: #EDF2F6;
+  --bg-base: #edf2f6;
   --bg-canvas:
     radial-gradient(circle at 10% 8%, rgba(115, 176, 208, 0.28) 0%, rgba(115, 176, 208, 0) 42%),
     radial-gradient(circle at 90% 16%, rgba(176, 193, 207, 0.36) 0%, rgba(176, 193, 207, 0) 44%),
     radial-gradient(circle at 75% 88%, rgba(115, 176, 208, 0.18) 0%, rgba(115, 176, 208, 0) 45%),
-    linear-gradient(180deg, #F4F7FA 0%, #E7EEF4 100%);
-  --topbar-grad: linear-gradient(90deg, #435769 0%, #567A96 52%, #73B0D0 100%);
-  --sidebar-bg: linear-gradient(180deg, #F9FCFE 0%, #EEF3F7 100%);
-  --sidebar-hdr: linear-gradient(90deg, #ECF2F7 0%, #E3EFF7 100%);
-  --sidebar-ftr: linear-gradient(180deg, #EFF4F8 0%, #E6EEF4 100%);
+    linear-gradient(180deg, #f4f7fa 0%, #e7eef4 100%);
 
-  /* Folder Frame ("Ujung File") & Cards */
-  --folder-surface: #F7FAFD;
-  --folder-tab-fill: #F7FAFD;
+  --topbar-grad: linear-gradient(90deg, #435769 0%, #567a96 52%, #73b0d0 100%);
+  --sidebar-bg: linear-gradient(180deg, #f9fcfe 0%, #eef3f7 100%);
+  --sidebar-hdr: linear-gradient(90deg, #ecf2f7 0%, #e3eff7 100%);
+  --sidebar-ftr: linear-gradient(180deg, #eff4f8 0%, #e6eef4 100%);
+
+  --folder-surface: #f7fafd;
+  --folder-tab-fill: #f7fafd;
   --folder-border: rgba(71, 95, 117, 0.16);
-  --folder-tab-text: #2C4154;
+  --folder-tab-text: #2c4154;
 
-  --card-bg: #FFFFFF;
-  --card-soft-bg: linear-gradient(150deg, #F8FBFD 0%, #EEF4F8 100%);
-  --card-total-bg: linear-gradient(150deg, #FFFFFF 0%, #F1F7FB 100%);
+  --card-bg: #ffffff;
+  --card-soft-bg: linear-gradient(150deg, #f8fbfd 0%, #eef4f8 100%);
+  --card-total-bg: linear-gradient(150deg, #ffffff 0%, #f1f7fb 100%);
   --subcard-bg: rgba(255, 255, 255, 0.96);
-  --ruler-box-bg: rgba(255, 255, 255, 0.90);
-  --todo-nearest-bg: linear-gradient(90deg, #EBF5FA 0%, #F5F9FC 100%);
+  --ruler-box-bg: rgba(255, 255, 255, 0.9);
+  --todo-nearest-bg: linear-gradient(90deg, #ebf5fa 0%, #f5f9fc 100%);
 
-  /* Controls, Pills & Tracks */
-  --pill-bg: #E7EFF5;
-  --pill-text: #455B6E;
-  --track-bg: #DCE6EE;
-  --seg-bg: #E9F0F5;
-  --seg-empty: #FFFFFF;
-  --badge-grad: linear-gradient(135deg, #E8F4FA 0%, #DCE9F2 100%);
+  --pill-bg: #e7eff5;
+  --pill-text: #455b6e;
+  --track-bg: #dce6ee;
+  --seg-bg: #e9f0f5;
+  --seg-empty: #ffffff;
+  --badge-grad: linear-gradient(135deg, #e8f4fa 0%, #dce9f2 100%);
   --badge-border: rgba(115, 176, 208, 0.42);
   --btn-bg: rgba(255, 255, 255, 0.95);
-  --btn-hover: #EBF5FA;
+  --btn-hover: #ebf5fa;
 
-  /* Borders & Elevation */
   --border-soft: rgba(71, 95, 117, 0.13);
-  --border-strong: rgba(71, 95, 117, 0.20);
-  --divider: #E5EDF3;
+  --border-strong: rgba(71, 95, 117, 0.22);
+  --divider: #e5edf3;
   --shadow-frame: 0 22px 46px -18px rgba(44, 61, 77, 0.15), 0 2px 6px rgba(44, 61, 77, 0.04);
-  --shadow-card: 0 10px 26px -12px rgba(44, 61, 77, 0.10), 0 1px 2px rgba(44, 61, 77, 0.03);
+  --shadow-card: 0 10px 26px -12px rgba(44, 61, 77, 0.1), 0 1px 2px rgba(44, 61, 77, 0.03);
   --modal-backdrop: rgba(37, 54, 70, 0.45);
 
-  /* Semantic Status */
-  --done: #3B8C75;
-  --done-soft: #E7F5F0;
-  --pending: #DDA94B;
-  --pending-soft: #FBF4E4;
-  --alert: #D85B52;
-  --alert-soft: #FDEEEC;
-  --muted-status: #7C8E9F;
+  --done: #3b8c75;
+  --done-soft: #e7f5f0;
+  --pending: #dda94b;
+  --pending-soft: #fbf4e4;
+  --alert: #d85b52;
+  --alert-soft: #fdeeec;
+  --muted-status: #7c8e9f;
 
-  /* Vector Ornaments */
   --vector-shape: rgba(115, 176, 208, 0.22);
-  --vector-shape-2: rgba(142, 160, 176, 0.20);
+  --vector-shape-2: rgba(142, 160, 176, 0.2);
 
-  /* Compatibility aliases for shared components & shadcn */
-  --nav-bg: #567A96;
-  --nav-fg: #FFFFFF;
+  /* Compatibility aliases for Warga components */
+  --nav-bg: #567a96;
+  --nav-fg: #ffffff;
   --canvas-bg: var(--bg-base);
   --stage-bg: var(--folder-surface);
   --card-soft: var(--pill-bg);
-  --border: var(--border-soft);
   --ink: var(--text-primary);
-  --muted: var(--text-secondary);
   --brand: var(--sky-deep);
-  --brand-hover: #3D789B;
+  --brand-hover: #3d789b;
   --brand-soft: var(--sky-pale);
 
-  --background: var(--bg-base);
-  --foreground: var(--text-primary);
-  --card: var(--card-bg);
-  --card-foreground: var(--text-primary);
-  --popover: var(--card-bg);
-  --popover-foreground: var(--text-primary);
-  --primary: var(--sky-deep);
-  --primary-foreground: #FFFFFF;
-  --secondary: var(--pill-bg);
-  --secondary-foreground: var(--text-primary);
-  --muted-foreground: var(--text-secondary);
-  --accent: var(--sky-pale);
-  --accent-foreground: var(--text-primary);
-  --destructive: var(--alert);
-  --input: var(--border-strong);
-  --ring: var(--sky-logo);
-  --radius: 0.625rem;
-  --sidebar: #F9FCFE;
-  --sidebar-foreground: var(--text-primary);
-  --sidebar-primary: var(--sky-deep);
-  --sidebar-primary-foreground: #FFFFFF;
-  --sidebar-accent: var(--sky-pale);
-  --sidebar-accent-foreground: var(--text-primary);
-  --sidebar-border: var(--border-soft);
-  --sidebar-ring: var(--sky-logo);
+  /* shadcn/ui semantic bridge */
+  --background: #edf2f6;
+  --foreground: #243342;
+  --card: #ffffff;
+  --card-foreground: #243342;
+  --popover: #ffffff;
+  --popover-foreground: #243342;
+  --primary: #4a8db3;
+  --primary-foreground: #ffffff;
+  --secondary: #e7eff5;
+  --secondary-foreground: #243342;
+  --muted: #eef3f7;
+  --muted-foreground: #586b7d;
+  --accent: #ebf5fa;
+  --accent-foreground: #243342;
+  --destructive: #d85b52;
+  --border: rgba(71, 95, 117, 0.16);
+  --input: rgba(71, 95, 117, 0.22);
+  --ring: #73b0d0;
+  --chart-1: #73b0d0;
+  --chart-2: #3b8c75;
+  --chart-3: #dda94b;
+  --chart-4: #4a8db3;
+  --chart-5: #586b7d;
+  --radius: 0.75rem;
+  --sidebar: #f5f9fc;
+  --sidebar-foreground: #243342;
+  --sidebar-primary: #4a8db3;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #ebf5fa;
+  --sidebar-accent-foreground: #243342;
+  --sidebar-border: rgba(71, 95, 117, 0.13);
+  --sidebar-ring: #73b0d0;
 }
 
 /* =====================================================================
-   DARK MODE — "MOONLIGHT" (Velvet Charcoal + Soft Moonlight White-Alpha Glow
-   + Luminous Sky Blue — BUKAN hitam #000, BUKAN dongker monoton, BUKAN inverted!)
+   DARK MODE — "MOONLIGHT" (Velvet Charcoal + Ambient Moonlight Glow)
    ===================================================================== */
-[data-theme="dark"],
-.dark {
-  /* Brand & Accent */
-  --sky-logo: #7EC0E2;
-  --sky-deep: #8FCCEC;
-  --sky-soft: #3D5F78;
+.dark,
+[data-theme="dark"] {
+  --sky-logo: #7ec0e2;
+  --sky-deep: #8fccec;
+  --sky-soft: #3d5f78;
   --sky-pale: rgba(126, 192, 226, 0.14);
 
-  /* Text Hierarchy */
-  --text-primary: #ECF3F8;
-  --text-secondary: #A7B7C6;
-  --text-muted: #7B8C9C;
+  --text-primary: #ecf3f8;
+  --text-secondary: #a7b7c6;
+  --text-muted: #7b8c9c;
 
-  /* Canvas & Global Chrome */
-  --bg-base: #12161C;
+  --bg-base: #12161c;
   --bg-canvas:
     radial-gradient(circle at 78% 10%, rgba(210, 232, 250, 0.12) 0%, rgba(126, 192, 226, 0.06) 30%, transparent 55%),
     radial-gradient(circle at 14% 28%, rgba(130, 152, 174, 0.09) 0%, transparent 45%),
-    linear-gradient(180deg, #151A22 0%, #0F1318 100%);
-  --topbar-grad: linear-gradient(90deg, #1B212A 0%, #24303D 55%, #344F67 100%);
-  --sidebar-bg: linear-gradient(180deg, #171C24 0%, #13171E 100%);
-  --sidebar-hdr: linear-gradient(90deg, #1E2530 0%, #232E3B 100%);
-  --sidebar-ftr: linear-gradient(180deg, #181D26 0%, #141820 100%);
+    linear-gradient(180deg, #151a22 0%, #0f1318 100%);
 
-  /* Folder Frame & Cards (Layered Velvet Charcoal + Soft Moonlight Glow) */
-  --folder-surface: #1B212A;
-  --folder-tab-fill: #1B212A;
-  --folder-border: rgba(214, 234, 250, 0.10);
-  --folder-tab-text: #DCE8F2;
+  --topbar-grad: linear-gradient(90deg, #1b212a 0%, #24303d 55%, #344f67 100%);
+  --sidebar-bg: linear-gradient(180deg, #171c24 0%, #13171e 100%);
+  --sidebar-hdr: linear-gradient(90deg, #1e2530 0%, #232e3b 100%);
+  --sidebar-ftr: linear-gradient(180deg, #181d26 0%, #141820 100%);
+
+  --folder-surface: #1b212a;
+  --folder-tab-fill: #1b212a;
+  --folder-border: rgba(214, 234, 250, 0.1);
+  --folder-tab-text: #dce8f2;
 
   --card-bg: #222934;
-  --card-soft-bg: linear-gradient(150deg, #252D39 0%, #1E2530 100%);
-  --card-total-bg: linear-gradient(150deg, #262F3C 0%, #1F2631 100%);
-  --subcard-bg: #29323F;
+  --card-soft-bg: linear-gradient(150deg, #252d39 0%, #1e2530 100%);
+  --card-total-bg: linear-gradient(150deg, #262f3c 0%, #1f2631 100%);
+  --subcard-bg: #29323f;
   --ruler-box-bg: rgba(28, 35, 44, 0.84);
   --todo-nearest-bg: linear-gradient(90deg, rgba(126, 192, 226, 0.14) 0%, rgba(214, 234, 250, 0.04) 100%);
 
-  /* Controls, Pills & Tracks */
-  --pill-bg: #2D3644;
-  --pill-text: #D2DFEB;
-  --track-bg: #35404F;
-  --seg-bg: #1A2029;
-  --seg-empty: #2F3947;
-  --badge-grad: linear-gradient(135deg, rgba(214, 234, 250, 0.10) 0%, rgba(126, 192, 226, 0.12) 100%);
+  --pill-bg: #2d3644;
+  --pill-text: #d2dfeb;
+  --track-bg: #35404f;
+  --seg-bg: #1a2029;
+  --seg-empty: #2f3947;
+  --badge-grad: linear-gradient(135deg, rgba(214, 234, 250, 0.1) 0%, rgba(126, 192, 226, 0.12) 100%);
   --badge-border: rgba(214, 234, 250, 0.16);
-  --btn-bg: #2A3340;
-  --btn-hover: #333F4F;
+  --btn-bg: #2a3340;
+  --btn-hover: #333f4f;
 
-  /* Subtle Hairline Borders + Ambient Moonlight White-Alpha Glow (NO harsh wireframe!) */
   --border-soft: rgba(214, 234, 250, 0.09);
   --border-strong: rgba(214, 234, 250, 0.16);
   --divider: rgba(214, 234, 250, 0.08);
@@ -225,60 +218,64 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.09);
   --shadow-card:
     0 0 26px -12px rgba(206, 230, 250, 0.13),
-    0 14px 28px -14px rgba(0, 0, 0, 0.50),
+    0 14px 28px -14px rgba(0, 0, 0, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
   --modal-backdrop: rgba(8, 11, 16, 0.72);
 
-  /* Semantic Status */
-  --done: #55C9A8;
+  --done: #55c9a8;
   --done-soft: rgba(85, 201, 168, 0.15);
-  --pending: #ECC064;
+  --pending: #ecc064;
   --pending-soft: rgba(236, 192, 100, 0.15);
-  --alert: #EB7268;
+  --alert: #eb7268;
   --alert-soft: rgba(235, 114, 104, 0.16);
-  --muted-status: #7B8C9C;
+  --muted-status: #7b8c9c;
 
-  /* Vector Ornaments */
   --vector-shape: rgba(206, 230, 250, 0.11);
   --vector-shape-2: rgba(126, 192, 226, 0.09);
 
-  /* Compatibility aliases for shared components & shadcn */
-  --nav-bg: #24303D;
-  --nav-fg: #ECF3F8;
+  /* Compatibility aliases for Warga components */
+  --nav-bg: #24303d;
+  --nav-fg: #ecf3f8;
   --canvas-bg: var(--bg-base);
   --stage-bg: var(--folder-surface);
   --card-soft: var(--subcard-bg);
-  --border: var(--border-soft);
   --ink: var(--text-primary);
-  --muted: var(--text-secondary);
   --brand: var(--sky-logo);
   --brand-hover: var(--sky-deep);
   --brand-soft: var(--sky-pale);
 
-  --background: var(--bg-base);
-  --foreground: var(--text-primary);
-  --card: var(--card-bg);
-  --card-foreground: var(--text-primary);
-  --popover: var(--card-bg);
-  --popover-foreground: var(--text-primary);
-  --primary: var(--sky-logo);
-  --primary-foreground: #12161C;
-  --secondary: var(--pill-bg);
-  --secondary-foreground: var(--text-primary);
-  --muted-foreground: var(--text-secondary);
-  --accent: var(--sky-pale);
-  --accent-foreground: var(--text-primary);
-  --destructive: var(--alert);
-  --input: var(--border-strong);
-  --ring: var(--sky-logo);
-  --sidebar: #171C24;
-  --sidebar-foreground: var(--text-primary);
-  --sidebar-primary: var(--sky-logo);
-  --sidebar-primary-foreground: #12161C;
-  --sidebar-accent: var(--sky-pale);
-  --sidebar-accent-foreground: var(--text-primary);
-  --sidebar-border: var(--border-soft);
-  --sidebar-ring: var(--sky-logo);
+  /* shadcn/ui semantic bridge */
+  --background: #12161c;
+  --foreground: #ecf3f8;
+  --card: #222934;
+  --card-foreground: #ecf3f8;
+  --popover: #222934;
+  --popover-foreground: #ecf3f8;
+  --primary: #7ec0e2;
+  --primary-foreground: #12161c;
+  --secondary: #2d3644;
+  --secondary-foreground: #ecf3f8;
+  --muted: #1e2530;
+  --muted-foreground: #a7b7c6;
+  --accent: rgba(126, 192, 226, 0.14);
+  --accent-foreground: #ecf3f8;
+  --destructive: #eb7268;
+  --border: rgba(214, 234, 250, 0.12);
+  --input: rgba(214, 234, 250, 0.16);
+  --ring: #7ec0e2;
+  --chart-1: #7ec0e2;
+  --chart-2: #55c9a8;
+  --chart-3: #ecc064;
+  --chart-4: #8fccec;
+  --chart-5: #a7b7c6;
+  --sidebar: #171c24;
+  --sidebar-foreground: #ecf3f8;
+  --sidebar-primary: #7ec0e2;
+  --sidebar-primary-foreground: #12161c;
+  --sidebar-accent: rgba(126, 192, 226, 0.14);
+  --sidebar-accent-foreground: #ecf3f8;
+  --sidebar-border: rgba(214, 234, 250, 0.09);
+  --sidebar-ring: #7ec0e2;
 }
 
 @layer base {
@@ -286,24 +283,122 @@
     @apply border-border outline-ring/50;
   }
   body {
-    background: var(--bg-canvas);
-    background-color: var(--bg-base);
     color: var(--text-primary);
-    font-family: var(--font-sans);
+    background-color: var(--bg-base);
+    background-image: var(--bg-canvas);
+    background-attachment: fixed;
+    transition: background-color 300ms ease, color 220ms ease;
   }
   html {
     @apply font-sans;
   }
 }
 
-/* Reusable Primitives — Day & Moonlight */
+/* =====================================================================
+   ANIMATIONS (Idle Typing Caret, Slow Vector Float, Twinkle, Celestial Orbit)
+   ===================================================================== */
+@keyframes caret-blink {
+  0%,
+  49% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes float-slow {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-7px);
+  }
+}
+
+@keyframes float-alt {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+@keyframes twinkle {
+  0%,
+  100% {
+    opacity: 0.42;
+    transform: scale(0.88);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+.typing-caret {
+  display: inline-block;
+  width: 2px;
+  height: 12px;
+  background: #ffffff;
+  margin-left: 1px;
+  vertical-align: -1px;
+  animation: caret-blink 0.85s step-end infinite;
+}
+
+.vec-float {
+  animation: float-slow 5.2s ease-in-out infinite;
+}
+.vec-float-delay {
+  animation: float-slow 6.4s ease-in-out 1.4s infinite;
+}
+.vec-float-alt {
+  animation: float-alt 5.8s ease-in-out 0.8s infinite;
+}
+.star-twinkle {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: twinkle 3.2s ease-in-out infinite;
+}
+.star-twinkle-2 {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: twinkle 4.2s ease-in-out 1.1s infinite;
+}
+
+.celestial-wheel {
+  transform-origin: 320px 360px;
+  transition: transform 960ms cubic-bezier(0.32, 1.12, 0.42, 1);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .celestial-wheel {
+    transition: none;
+  }
+  .vec-float,
+  .vec-float-delay,
+  .vec-float-alt,
+  .star-twinkle,
+  .star-twinkle-2,
+  .typing-caret {
+    animation: none;
+  }
+}
+
+/* =====================================================================
+   SHARED VECTOR PRIMITIVES (Reusable across all FE tracks)
+   ===================================================================== */
 .vec-card,
 .mit-card {
-  background-color: var(--card-bg);
+  background: var(--card-bg);
   border: 1px solid var(--border-soft);
   border-radius: 16px;
   box-shadow: var(--shadow-card);
-  transition: background-color 150ms ease, border-color 150ms ease, box-shadow 150ms ease;
+  transition: background 280ms ease, border-color 280ms ease, box-shadow 280ms ease;
 }
 
 .vec-subcard,
@@ -315,21 +410,33 @@
 }
 
 .vec-badge {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 12px;
+  border-radius: 999px;
   background: var(--badge-grad);
   border: 1px solid var(--badge-border);
-  border-radius: 9999px;
+  color: var(--text-primary);
+  backdrop-filter: blur(4px);
 }
 
 .vec-btn {
-  background-color: var(--btn-bg);
   border: 1px solid var(--border-strong);
   border-radius: 11px;
+  background: var(--btn-bg);
   color: var(--text-primary);
-  transition: background-color 150ms ease, border-color 150ms ease;
+  box-shadow: 0 3px 12px -4px rgba(10, 18, 28, 0.2);
+  cursor: pointer;
+  transition: transform 120ms ease, box-shadow 140ms ease, background 140ms ease, border-color 140ms ease;
 }
-
 .vec-btn:hover:not(:disabled) {
-  background-color: var(--btn-hover);
+  transform: translateY(-1px);
+  background: var(--btn-hover);
+  box-shadow: 0 0 16px -4px rgba(206, 230, 250, 0.22), 0 6px 14px -5px rgba(10, 18, 28, 0.24);
+}
+.vec-btn:active:not(:disabled) {
+  transform: translateY(0);
 }
 
 .mit-input {
@@ -339,13 +446,104 @@
   color: var(--text-primary);
   transition: border-color 150ms ease, box-shadow 150ms ease, background-color 150ms ease;
 }
-
 .mit-input::placeholder {
   color: var(--text-muted);
 }
-
 .mit-input:focus {
   outline: none;
   border-color: var(--sky-logo);
   box-shadow: 0 0 0 2px color-mix(in srgb, var(--sky-logo) 30%, transparent);
+}
+
+.sky-layer-day,
+.sky-layer-night {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+  transition: opacity 680ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.sky-layer-day {
+  background:
+    radial-gradient(circle at 86% 14%, rgba(115, 176, 208, 0.3) 0%, rgba(115, 176, 208, 0) 50%),
+    radial-gradient(circle at 12% 86%, rgba(188, 202, 214, 0.32) 0%, rgba(188, 202, 214, 0) 48%),
+    linear-gradient(165deg, #fafdff 0%, #edf5fa 55%, #e2eef5 100%);
+  opacity: 1;
+}
+
+[data-theme="dark"] .sky-layer-day {
+  opacity: 0;
+}
+
+.sky-layer-night {
+  background:
+    radial-gradient(circle at 84% 16%, rgba(220, 238, 252, 0.22) 0%, rgba(126, 192, 226, 0.1) 26%, transparent 52%),
+    radial-gradient(circle at 14% 84%, rgba(176, 204, 228, 0.08) 0%, transparent 48%),
+    linear-gradient(170deg, #1d242e 0%, #242e3b 54%, #1a2029 100%);
+  opacity: 0;
+}
+
+[data-theme="dark"] .sky-layer-night {
+  opacity: 1;
+}
+
+/* File-Folder Tab ("Ujung File") Shell */
+.folder-shell {
+  position: relative;
+  filter: drop-shadow(0 20px 34px rgba(32, 48, 64, 0.13));
+}
+[data-theme="dark"] .folder-shell {
+  filter: drop-shadow(0 0 26px rgba(206, 230, 250, 0.12)) drop-shadow(0 22px 40px rgba(0, 0, 0, 0.55));
+}
+
+.folder-tab-row {
+  display: flex;
+  align-items: flex-end;
+  position: relative;
+  z-index: 2;
+  margin-bottom: -1px;
+}
+
+.folder-tab-shape {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  height: 40px;
+  padding: 0 38px 0 22px;
+  background: var(--folder-tab-fill);
+  border-top: 1px solid var(--folder-border);
+  border-left: 1px solid var(--folder-border);
+  border-top-left-radius: 18px;
+  border-top-right-radius: 14px;
+  color: var(--folder-tab-text);
+  transition: background 280ms ease, border-color 280ms ease, color 220ms ease;
+}
+
+.folder-tab-seam {
+  position: absolute;
+  left: 1px;
+  bottom: -2px;
+  width: calc(100% + 17px);
+  height: 4px;
+  background: var(--folder-surface);
+  pointer-events: none;
+  transition: background 280ms ease;
+}
+
+.folder-tab-slope {
+  width: 34px;
+  height: 40px;
+  margin-left: -14px;
+  display: block;
+  flex-shrink: 0;
+  pointer-events: none;
+}
+
+.folder-body {
+  position: relative;
+  z-index: 1;
+  background: var(--folder-surface);
+  border: 1px solid var(--folder-border);
+  border-radius: 0 20px 20px 20px;
+  transition: background 280ms ease, border-color 280ms ease;
 }

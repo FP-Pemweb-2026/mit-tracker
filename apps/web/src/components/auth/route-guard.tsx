@@ -11,22 +11,22 @@ export function AuthLoadingScreen({
   label?: string;
 }) {
   return (
-    <main className="min-h-screen flex items-center justify-center bg-[#F4F7FD] p-6">
+    <main className="min-h-screen flex items-center justify-center p-6">
       <div
         role="status"
         aria-live="polite"
-        className="w-full max-w-sm rounded-[5px] border-2 border-[#12172E] bg-white p-6 shadow-[4px_4px_0_#12172E] space-y-4"
+        className="vec-card w-full max-w-sm p-6 space-y-4"
       >
         <div className="flex items-center gap-3">
           <span
             aria-hidden="true"
-            className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-[#2448B8] border-t-transparent"
+            className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-[var(--sky-logo)] border-t-transparent"
           />
-          <span className="text-sm font-semibold text-[#12172E]">{label}</span>
+          <span className="text-sm font-semibold text-[var(--text-primary)]">{label}</span>
         </div>
-        <div className="space-y-2">
-          <div className="h-3 w-3/4 animate-pulse rounded bg-[#E8EFFC]" />
-          <div className="h-3 w-1/2 animate-pulse rounded bg-[#E8EFFC]" />
+        <div className="space-y-2.5">
+          <div className="h-3 w-3/4 animate-pulse rounded-full bg-[var(--track-bg)]" />
+          <div className="h-3 w-1/2 animate-pulse rounded-full bg-[var(--track-bg)]" />
         </div>
       </div>
     </main>
@@ -41,22 +41,22 @@ export function BackendErrorState({
   onRetry: () => void;
 }) {
   return (
-    <main className="min-h-screen flex items-center justify-center bg-[#F4F7FD] p-6">
-      <div
-        role="alert"
-        className="w-full max-w-md rounded-[5px] border-2 border-[#12172E] bg-white p-6 shadow-[4px_4px_0_#12172E] space-y-4"
-      >
-        <div className="flex items-center gap-2">
-          <span className="h-3 w-3 rounded-full border border-[#12172E] bg-[#E8512F]" />
-          <h1 className="text-base font-bold text-[#12172E]">
+    <main className="min-h-screen flex items-center justify-center p-6">
+      <div role="alert" className="vec-card w-full max-w-md p-6 space-y-4">
+        <div className="flex items-center gap-2.5">
+          <span
+            aria-hidden="true"
+            className="h-3 w-3 rounded-full bg-[var(--alert)]"
+          />
+          <h1 className="text-base font-bold text-[var(--text-primary)]">
             Gagal Terhubung ke Server
           </h1>
         </div>
-        <p className="text-sm leading-relaxed text-[#525B7A]">{message}</p>
+        <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{message}</p>
         <button
           type="button"
           onClick={onRetry}
-          className="inline-flex items-center justify-center rounded-[3px] border-2 border-[#12172E] bg-[#2448B8] px-4 py-2 text-xs font-bold uppercase tracking-wider text-white shadow-[0_3px_0_#12172E] active:translate-y-[2px] active:shadow-[0_1px_0_#12172E] cursor-pointer"
+          className="inline-flex items-center justify-center rounded-[11px] bg-gradient-to-r from-[#4B6982] to-[#73B0D0] px-4 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-sm hover:brightness-105 cursor-pointer"
         >
           Coba Lagi
         </button>
