@@ -1,8 +1,11 @@
-nim_nrp,nama,email,role,password,nama_kelompok,no_kontak
-ADMIN001,Admin Panitia MIT,admin@mit.local,ADMIN,password123,,081200000001
-5025221001,Andi Wijaya,andi.warga@mit.local,WARGA,password123,Kelompok A,081200000011
-5025221002,Siti Rahmawati,siti.warga@mit.local,WARGA,password123,Kelompok B,081200000012
-5025221003,Raka Pratama,raka.warga@mit.local,WARGA,password123,Kelompok C,081200000013
-5025251001,Budi Santoso,budi.maba@mit.local,MABA,password123,,081200000101
-5025251002,Citra Lestari,citra.maba@mit.local,MABA,password123,,081200000102
-5025251003,Dimas Nugroho,dimas.maba@mit.local,MABA,password123,,081200000103
+nim_nrp,nama,email,role,password,angkatan,nama_kelompok,no_kontak
+ADMIN001,Admin Panitia MIT,admin@mit.local,ADMIN,password123,,,081200000001
+5025221001,Andi Wijaya,andi.warga@mit.local,WARGA,password123,2022,Kelompok A,081200000011
+5025231001,Dewi Anggraini,dewi.warga@mit.local,WARGA,password123,2023,Kelompok A,081200000014
+5025241001,Fajar Hidayat,fajar.warga@mit.local,WARGA,password123,2024,Kelompok A,081200000015
+5025221002,Siti Rahmawati,siti.warga@mit.local,WARGA,password123,2022,Kelompok B,081200000012
+5025241002,Nadia Kusuma,nadia.warga@mit.local,WARGA,password123,2024,Kelompok B,081200000016
+5025221003,Raka Pratama,raka.warga@mit.local,WARGA,password123,2022,Kelompok C,081200000013
+5025251001,Budi Santoso,budi.maba@mit.local,MABA,password123,,,081200000101
+5025251002,Citra Lestari,citra.maba@mit.local,MABA,password123,,,081200000102
+5025251003,Dimas Nugroho,dimas.maba@mit.local,MABA,password123,,,081200000103
