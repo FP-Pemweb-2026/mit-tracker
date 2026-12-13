@@ -56,7 +56,7 @@ export function DeleteConfirmModal({
             disabled={isDeleting}
             onClick={onCancel}
             aria-label="Tutup dialog konfirmasi hapus"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] transition-colors duration-150 hover:bg-[var(--card-soft)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--card-soft)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X className="h-4 w-4" />
           </button>
@@ -71,7 +71,7 @@ export function DeleteConfirmModal({
               <p className="text-base font-bold text-[var(--ink)]">
                 Hapus jadwal slot ini?
               </p>
-              <p className="text-sm text-[var(--muted)]">
+              <p className="text-sm text-[var(--text-secondary)]">
                 Slot ketersediaan berikut akan dihapus permanen dari minggu
                 terpilih:
               </p>
@@ -87,7 +87,7 @@ export function DeleteConfirmModal({
               {slot.kuotaMaks}
             </p>
             {slot.lokasiDefault && (
-              <p className="mt-1 text-xs text-[var(--muted)]">
+              <p className="mt-1 text-xs text-[var(--text-secondary)]">
                 Lokasi: {slot.lokasiDefault}
               </p>
             )}

@@ -69,7 +69,7 @@ export function SlotCard({
       {/* Header Row */}
       <div className="space-y-3">
         <div className="flex flex-wrap items-center justify-between gap-2">
-          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)] tabular-nums">
+          <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)] tabular-nums">
             SLOT #{padTwoDigits(index + 1)}
           </span>
 
@@ -103,7 +103,7 @@ export function SlotCard({
             <span className="font-mono font-bold uppercase tracking-wider text-[var(--ink)] tabular-nums">
               Terisi {slot.terisi}/{slot.kuotaMaks}
             </span>
-            <span className="font-mono text-[11px] font-bold text-[var(--muted)] tabular-nums">
+            <span className="font-mono text-[11px] font-bold text-[var(--text-secondary)] tabular-nums">
               Sisa {slot.sisaKuota}
             </span>
           </div>
@@ -125,7 +125,7 @@ export function SlotCard({
           <MapPin className="h-4 w-4 shrink-0 text-[var(--brand)]" />
           <span
             className={
-              slot.lokasiDefault ? "font-medium" : "text-[var(--muted)]"
+              slot.lokasiDefault ? "font-medium" : "text-[var(--text-secondary)]"
             }
           >
             {slot.lokasiDefault ?? "Lokasi belum diatur"}
@@ -146,7 +146,7 @@ export function SlotCard({
         {/* Optional Note Sub-Card */}
         {slot.catatanSlot && (
           <div className="mit-subcard px-3 py-2 text-xs text-[var(--ink)]">
-            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--muted)]">
+            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
               Catatan Slot
             </p>
             <p className="mt-0.5 leading-relaxed">{slot.catatanSlot}</p>

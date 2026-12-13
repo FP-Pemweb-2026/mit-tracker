@@ -230,7 +230,7 @@ export function SlotFormModal({
             disabled={submitting}
             onClick={onClose}
             aria-label="Tutup form slot"
-            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--muted)] transition-colors duration-150 hover:bg-[var(--card-soft)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-50"
+            className="flex h-8 w-8 cursor-pointer items-center justify-center rounded-lg text-[var(--text-secondary)] transition-colors duration-150 hover:bg-[var(--card-soft)] hover:text-[var(--ink)] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <X className="h-4 w-4" />
           </button>
@@ -256,7 +256,7 @@ export function SlotFormModal({
           <div className="space-y-1.5">
             <label
               htmlFor="slot-minggu"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
             >
               Minggu MIT <span className="text-[#D9483B]">*</span>
             </label>
@@ -286,7 +286,7 @@ export function SlotFormModal({
             <div className="space-y-1.5">
               <label
                 htmlFor="slot-tanggal"
-                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
               >
                 Tanggal <span className="text-[#D9483B]">*</span>
               </label>
@@ -301,7 +301,7 @@ export function SlotFormModal({
                 required
               />
               {selectedMinggu && (
-                <p className="font-mono text-[11px] text-[var(--muted)]">
+                <p className="font-mono text-[11px] text-[var(--text-secondary)]">
                   Rentang:{" "}
                   {formatRentangMinggu(
                     selectedMinggu.tanggalMulai,
@@ -319,7 +319,7 @@ export function SlotFormModal({
             <div className="space-y-1.5">
               <label
                 htmlFor="slot-kuota"
-                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
               >
                 Kuota Maksimal <span className="text-[#D9483B]">*</span>
               </label>
@@ -356,7 +356,7 @@ export function SlotFormModal({
             <div className="space-y-1.5">
               <label
                 htmlFor="slot-jam-mulai"
-                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
               >
                 Jam Mulai <span className="text-[#D9483B]">*</span>
               </label>
@@ -378,7 +378,7 @@ export function SlotFormModal({
             <div className="space-y-1.5">
               <label
                 htmlFor="slot-jam-selesai"
-                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
               >
                 Jam Selesai <span className="text-[#D9483B]">*</span>
               </label>
@@ -402,7 +402,7 @@ export function SlotFormModal({
           <div className="space-y-1.5">
             <label
               htmlFor="slot-lokasi"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
             >
               Lokasi Default <span className="font-normal">(Opsional)</span>
             </label>
@@ -426,7 +426,7 @@ export function SlotFormModal({
           <div className="space-y-1.5">
             <label
               htmlFor="slot-gmaps"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
             >
               Link Google Maps{" "}
               <span className="font-normal">(Opsional, wajib https://)</span>
@@ -451,7 +451,7 @@ export function SlotFormModal({
           <div className="space-y-1.5">
             <label
               htmlFor="slot-catatan"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+              className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
             >
               Catatan <span className="font-normal">(Opsional)</span>
             </label>
