@@ -1,0 +1,49 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" fill="none">
+  <defs>
+    <linearGradient id="mit-bg" x1="4" y1="4" x2="60" y2="60" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#293E51" />
+      <stop offset="52%" stop-color="#4A8DB3" />
+      <stop offset="100%" stop-color="#73B0D0" />
+    </linearGradient>
+    <radialGradient id="mit-glow" cx="78%" cy="18%" r="58%">
+      <stop offset="0%" stop-color="#EBF5FA" stop-opacity="0.34" />
+      <stop offset="100%" stop-color="#EBF5FA" stop-opacity="0" />
+    </radialGradient>
+    <linearGradient id="mit-arc" x1="12" y1="22" x2="40" y2="11" gradientUnits="userSpaceOnUse">
+      <stop offset="0%" stop-color="#EBF5FA" stop-opacity="0.22" />
+      <stop offset="55%" stop-color="#EBF5FA" stop-opacity="0.52" />
+      <stop offset="100%" stop-color="#FFFFFF" stop-opacity="0.82" />
+    </linearGradient>
+  </defs>
+
+  <!-- Squircle container -->
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#mit-bg)" />
+  <rect x="2" y="2" width="60" height="60" rx="16" fill="url(#mit-glow)" />
+  <rect x="2.75" y="2.75" width="58.5" height="58.5" rx="15.25" stroke="#FFFFFF" stroke-opacity="0.26" stroke-width="1.5" />
+
+  <!-- Clean orbital tracker arc framing top-left toward the celestial star -->
+  <path
+    d="M 12 22.5 A 22.5 22.5 0 0 1 39.5 11.5"
+    stroke="url(#mit-arc)"
+    stroke-width="2.6"
+    stroke-linecap="round"
+  />
+
+  <!-- Bold geometric M monogram (MIT + mentoring path) -->
+  <path
+    d="M 16 47 V 25 L 30.5 37.5 L 45 25 V 47"
+    stroke="#FFFFFF"
+    stroke-width="5.4"
+    stroke-linecap="round"
+    stroke-linejoin="round"
+  />
+
+  <!-- Tracker progress dot centered under M valley -->
+  <circle cx="30.5" cy="47.5" r="2.8" fill="#C7E4F3" />
+
+  <!-- 4-point celestial sparkle (Day/Moonlight + milestone reached) -->
+  <path
+    d="M 49.5 9.5 C 49.5 14 51 15.5 55.5 15.5 C 51 15.5 49.5 17 49.5 21.5 C 49.5 17 48 15.5 43.5 15.5 C 48 15.5 49.5 14 49.5 9.5 Z"
+    fill="#FFFFFF"
+  />
+</svg>

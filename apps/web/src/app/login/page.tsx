@@ -13,6 +13,7 @@ import {
   UserRound,
 } from "lucide-react";
 import { GuestOnlyRoute } from "@/components/auth/route-guard";
+import { MitLogo } from "@/components/brand/mit-logo";
 import { TypingTrackerBadge } from "@/components/layout/typing-tracker-badge";
 import { CelestialBackdrop } from "@/components/ui/celestial-backdrop";
 import { Input } from "@/components/ui/input";
@@ -104,8 +105,9 @@ export default function LoginPage() {
             <div className="relative z-10 flex items-center justify-between gap-2.5">
               <span
                 style={{ background: "var(--topbar-grad)" }}
-                className="inline-flex items-center gap-2 rounded-full px-3.5 py-1.5 shadow-sm"
+                className="inline-flex items-center gap-2 rounded-full pl-1.5 pr-3.5 py-1.5 shadow-sm"
               >
+                <MitLogo variant="glass" size={26} />
                 <span className="text-base font-bold leading-none tracking-tight text-white">
                   MIT
                 </span>

@@ -14,6 +14,7 @@ import {
   UserCircle,
   X,
 } from "lucide-react";
+import { MitLogo } from "@/components/brand/mit-logo";
 import { useAuth } from "@/context/auth-context";
 import { useTheme } from "@/context/theme-context";
 import { padTwoDigits } from "@/lib/warga-jadwal-validation";
@@ -128,6 +129,7 @@ export function WargaAppShell({
           </button>
 
           <Link href="/warga" className="inline-flex items-center gap-2">
+            <MitLogo variant="glass" size={30} />
             <span className="text-lg font-bold tracking-tight text-white">
               MIT
             </span>
@@ -208,6 +210,7 @@ export function WargaAppShell({
               className="flex items-center justify-between border-b border-[var(--border-soft)] px-4 py-3.5"
             >
               <div className="flex items-center gap-2">
+                <MitLogo size={20} />
                 <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
                   MENU · WARGA
                 </span>

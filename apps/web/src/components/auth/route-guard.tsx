@@ -2,6 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useEffect, type ReactNode } from "react";
+import { MitLogo } from "@/components/brand/mit-logo";
 import { useAuth } from "@/context/auth-context";
 import { getRoleHomePath, type Role } from "@/types/auth";
 
@@ -18,11 +19,21 @@ export function AuthLoadingScreen({
         className="vec-card w-full max-w-sm p-6 space-y-4"
       >
         <div className="flex items-center gap-3">
-          <span
-            aria-hidden="true"
-            className="h-5 w-5 shrink-0 animate-spin rounded-full border-2 border-[var(--sky-logo)] border-t-transparent"
-          />
-          <span className="text-sm font-semibold text-[var(--text-primary)]">{label}</span>
+          <MitLogo size={36} />
+          <div className="min-w-0 flex-1">
+            <div className="text-sm font-bold leading-tight text-[var(--text-primary)]">
+              MIT Tracker
+            </div>
+            <div className="mt-0.5 flex items-center gap-2">
+              <span
+                aria-hidden="true"
+                className="h-3.5 w-3.5 shrink-0 animate-spin rounded-full border-2 border-[var(--sky-logo)] border-t-transparent"
+              />
+              <span className="truncate text-xs font-medium text-[var(--text-secondary)]">
+                {label}
+              </span>
+            </div>
+          </div>
         </div>
         <div className="space-y-2.5">
           <div className="h-3 w-3/4 animate-pulse rounded-full bg-[var(--track-bg)]" />
@@ -43,14 +54,17 @@ export function BackendErrorState({
   return (
     <main className="min-h-screen flex items-center justify-center p-6">
       <div role="alert" className="vec-card w-full max-w-md p-6 space-y-4">
-        <div className="flex items-center gap-2.5">
-          <span
-            aria-hidden="true"
-            className="h-3 w-3 rounded-full bg-[var(--alert)]"
-          />
-          <h1 className="text-base font-bold text-[var(--text-primary)]">
-            Gagal Terhubung ke Server
-          </h1>
+        <div className="flex items-center gap-3">
+          <MitLogo size={32} />
+          <div className="flex items-center gap-2">
+            <span
+              aria-hidden="true"
+              className="h-2.5 w-2.5 shrink-0 rounded-full bg-[var(--alert)]"
+            />
+            <h1 className="text-base font-bold text-[var(--text-primary)]">
+              Gagal Terhubung ke Server
+            </h1>
+          </div>
         </div>
         <p className="text-sm leading-relaxed text-[var(--text-secondary)]">{message}</p>
         <button
