@@ -1,5 +1,4 @@
 import type {
-  AngkatanThresholdItem,
   CassetteWeekView,
   MabaDashboardData,
   MabaRiwayatTtdItem,
@@ -173,42 +172,4 @@ export function buildCassetteWeeks(
   }
 
   return [];
-}
-
-/**
- * Extracts ITS angkatan (IT22 / IT23 / IT24) from NRP digits 5-6 (e.g. 5025221001 -> IT22).
- * Deduplicates by warga.id so each unique Warga counts once.
- */
-export function computeAngkatanThresholds(
-  riwayat: MabaRiwayatTtdItem[],
-): AngkatanThresholdItem[] {
-  const seenWargaByAngkatan: Record<"IT22" | "IT23" | "IT24", Set<number>> = {
-    IT22: new Set<number>(),
-    IT23: new Set<number>(),
-    IT24: new Set<number>(),
-  };
-
-  for (const row of riwayat) {
-    const nrp = row.warga.nimNrp.trim();
-    const yearCode = nrp.length >= 6 ? nrp.slice(4, 6) : "";
-    if (yearCode === "22") seenWargaByAngkatan.IT22.add(row.warga.id);
-    else if (yearCode === "23") seenWargaByAngkatan.IT23.add(row.warga.id);
-    else if (yearCode === "24") seenWargaByAngkatan.IT24.add(row.warga.id);
-  }
-
-  const targets: Array<{ code: "IT22" | "IT23" | "IT24"; target: number }> = [
-    { code: "IT22", target: 4 },
-    { code: "IT23", target: 24 },
-    { code: "IT24", target: 72 },
-  ];
-
-  return targets.map(({ code, target }) => {
-    const tercapai = seenWargaByAngkatan[code].size;
-    return {
-      code,
-      tercapai,
-      target,
-      memenuhi: tercapai >= target,
-    };
-  });
 }

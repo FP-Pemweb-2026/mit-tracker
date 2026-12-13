@@ -132,7 +132,7 @@ export function TodoReminderCard({
   const emptyShortcut =
     viewerRole === "WARGA"
       ? { label: "Kelola Ketersediaan", href: "/warga/jadwal" }
-      : { label: "Cari Jadwal Warga", href: "/maba#cari-warga" };
+      : { label: "Cari Jadwal Warga", href: "/maba/cari" };
 
   return (
     <>
@@ -246,8 +246,8 @@ export function TodoReminderCard({
               </Link>
             </div>
           ) : (
-            <div className="flex flex-1 flex-col">
-              {items.map((item, idx) => {
+            <div className="flex max-h-[420px] flex-1 flex-col overflow-y-auto">
+              {items.map((item) => {
                 const isNearest = item.id === firstUpcomingId;
                 const badge = getReminderBadge(item, new Date(), isNearest);
                 const safeMapsUrl = getSafeMapsUrl(item.gmapsUrlFinal);
@@ -274,7 +274,7 @@ export function TodoReminderCard({
                     }}
                     style={{
                       background: isNearest ? "var(--todo-nearest-bg)" : "transparent",
-                      borderTop: idx > 0 ? "1px solid var(--divider)" : "none",
+                      borderBottom: "1px solid var(--divider)",
                       borderLeft: `4px solid ${
                         badge.tone === "overdue"
                           ? "var(--pending)"
@@ -283,7 +283,7 @@ export function TodoReminderCard({
                             : "transparent"
                       }`,
                     }}
-                    className="flex flex-1 cursor-pointer flex-col justify-center gap-1.5 p-3.5 text-left transition-colors hover:bg-[var(--todo-nearest-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--sky-logo)]"
+                    className="flex cursor-pointer flex-col justify-center gap-1.5 px-4 py-3.5 text-left transition-colors hover:bg-[var(--todo-nearest-bg)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-[var(--sky-logo)]"
                   >
                     <div className="flex items-center justify-between gap-2">
                       <span

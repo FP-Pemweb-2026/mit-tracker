@@ -64,10 +64,3 @@ export interface CassetteWeekView {
   target: number;
   isActive: boolean;
 }
-
-export interface AngkatanThresholdItem {
-  code: "IT22" | "IT23" | "IT24";
-  tercapai: number;
-  target: number;
-  memenuhi: boolean;
-}
