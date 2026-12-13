@@ -462,6 +462,10 @@ export function CariWargaExplorer({
         onOpenChange={(nextOpen) => {
           if (!nextOpen) setPreviewSlot(null);
         }}
+        onSubmitted={() => {
+          setRefreshing(true);
+          setManualNonce((n) => n + 1);
+        }}
       />
     </>
   );
