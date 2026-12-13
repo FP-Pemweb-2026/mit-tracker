@@ -5,7 +5,7 @@ import { AlertTriangle, CalendarDays, Plus, RefreshCw } from "lucide-react";
 import { DeleteConfirmModal } from "@/components/warga/delete-confirm-modal";
 import { SlotCard } from "@/components/warga/slot-card";
 import { SlotFormModal } from "@/components/warga/slot-form-modal";
-import { WargaAppShell } from "@/components/warga/warga-app-shell";
+import { FolderPageFrame } from "@/components/ui/folder-page-frame";
 import { useToast } from "@/context/toast-context";
 import { isApiError } from "@/lib/api-client";
 import {
@@ -171,11 +171,6 @@ export function WargaJadwalManager() {
     [mingguList, selectedMingguId],
   );
 
-  const activeWeek = useMemo(
-    () => mingguList.find((m) => m.isActive) ?? selectedMinggu,
-    [mingguList, selectedMinggu],
-  );
-
   const summary = useMemo(() => {
     let totalTerisi = 0;
     let totalKuota = 0;
@@ -270,24 +265,15 @@ export function WargaJadwalManager() {
     }
   }
 
-  const splitRightLabel = selectedMinggu
-    ? `MINGGU ${padTwoDigits(selectedMinggu.nomorMinggu)}`
-    : "JADWAL MIT";
-
   return (
-    <WargaAppShell
-      tabLabel="JADWAL SAYA"
-      splitRightLabel={splitRightLabel}
-      activeNav="jadwal"
-      activeWeekNumber={activeWeek?.nomorMinggu ?? null}
-    >
+    <FolderPageFrame title="JADWAL SAYA">
       {/* KPI Summary Row */}
       <section
         aria-label="Ringkasan jadwal minggu terpilih"
         className="grid grid-cols-2 gap-3.5 lg:grid-cols-4"
       >
         <div className="mit-card p-4">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Total Slot
           </p>
           <p className="mt-1 text-3xl font-bold text-[var(--ink)] tabular-nums">
@@ -296,19 +282,19 @@ export function WargaJadwalManager() {
         </div>
 
         <div className="mit-card p-4">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Kuota Terisi
           </p>
           <p className="mt-1 text-3xl font-bold text-[var(--brand)] tabular-nums">
             {summary.totalTerisi}
-            <span className="text-lg font-semibold text-[var(--muted)]">
+            <span className="text-lg font-semibold text-[var(--text-secondary)]">
               /{summary.totalKuota}
             </span>
           </p>
         </div>
 
         <div className="mit-card p-4">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Slot Buka
           </p>
           <p className="mt-1 text-3xl font-bold text-[#1F8A65] tabular-nums dark:text-[#5CE0B0]">
@@ -317,14 +303,14 @@ export function WargaJadwalManager() {
         </div>
 
         <div className="mit-card p-4">
-          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]">
+          <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Periode Dipilih
           </p>
           <p className="mt-1 text-lg font-bold text-[var(--ink)]">
             {selectedMinggu ? `Minggu ${selectedMinggu.nomorMinggu}` : "—"}
           </p>
           {selectedMinggu && (
-            <p className="font-mono text-[11px] text-[var(--muted)]">
+            <p className="font-mono text-[11px] text-[var(--text-secondary)]">
               {formatRentangMinggu(
                 selectedMinggu.tanggalMulai,
                 selectedMinggu.tanggalSelesai,
@@ -337,7 +323,7 @@ export function WargaJadwalManager() {
       {/* Filter & Action Bar */}
       <section className="mit-card p-4 sm:p-5">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--muted)]">
+          <h2 className="font-mono text-xs font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             Filter Minggu MIT
           </h2>
           {selectedMinggu?.isActive && (
@@ -352,14 +338,14 @@ export function WargaJadwalManager() {
           <div className="flex-1 space-y-1.5">
             <label
               htmlFor="filter-minggu-mit"
-              className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--muted)]"
+              className="flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
             >
               <CalendarDays className="h-3.5 w-3.5" />
               <span>Pilih Periode Minggu</span>
             </label>
 
             {loadingMinggu ? (
-              <div className="flex h-10 w-full max-w-md items-center rounded-lg border border-[var(--border)] bg-[var(--card-soft)] px-3 font-mono text-xs text-[var(--muted)]">
+              <div className="flex h-10 w-full max-w-md items-center rounded-lg border border-[var(--border)] bg-[var(--card-soft)] px-3 font-mono text-xs text-[var(--text-secondary)]">
                 Memuat daftar minggu...
               </div>
             ) : mingguError ? (
@@ -375,7 +361,7 @@ export function WargaJadwalManager() {
                 </button>
               </div>
             ) : mingguList.length === 0 ? (
-              <div className="mit-subcard px-3 py-2 text-xs text-[var(--muted)]">
+              <div className="mit-subcard px-3 py-2 text-xs text-[var(--text-secondary)]">
                 Belum ada periode Minggu MIT yang tersedia.
               </div>
             ) : (
@@ -438,7 +424,7 @@ export function WargaJadwalManager() {
                 <h2 className="text-base font-bold text-[var(--ink)]">
                   Gagal memuat jadwal minggu ini
                 </h2>
-                <p className="text-sm text-[var(--muted)]">{slotsError}</p>
+                <p className="text-sm text-[var(--text-secondary)]">{slotsError}</p>
                 {selectedMingguId !== null && (
                   <button
                     type="button"
@@ -464,7 +450,7 @@ export function WargaJadwalManager() {
                   Belum ada jadwal ketersediaan di Minggu{" "}
                   {selectedMinggu.nomorMinggu}
                 </h2>
-                <p className="text-sm text-[var(--muted)]">
+                <p className="text-sm text-[var(--text-secondary)]">
                   Tambahkan slot waktu luangmu untuk rentang{" "}
                   <strong className="text-[var(--ink)]">
                     {formatRentangMinggu(
@@ -527,6 +513,6 @@ export function WargaJadwalManager() {
           void handleConfirmDelete(target);
         }}
       />
-    </WargaAppShell>
+    </FolderPageFrame>
   );
 }
