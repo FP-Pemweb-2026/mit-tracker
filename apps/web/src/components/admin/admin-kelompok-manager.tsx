@@ -108,15 +108,17 @@ export function AdminKelompokManager() {
 
   const summary = useMemo(() => {
     let totalWarga = 0;
-    let totalTarget = 0;
+    let totalWithPic = 0;
     for (const item of items) {
       totalWarga += item.jumlahWarga;
-      totalTarget += item.targetMinKomposisi;
+      if (item.picUserId || item.kontakPic) {
+        totalWithPic += 1;
+      }
     }
     return {
       totalKelompok: items.length,
       totalWarga,
-      totalTarget,
+      totalWithPic,
     };
   }, [items]);
 
@@ -200,8 +202,8 @@ export function AdminKelompokManager() {
                 Kelola Kelompok Warga
               </h1>
               <p className="max-w-xl text-sm text-[var(--text-secondary)]">
-                Atur daftar kelompok warga, target minimal komposisi pertemuan
-                Maba, serta tetapkan atau pindahkan anggota warga ke kelompok.
+                Atur daftar kelompok warga lintas angkatan, tetapkan PIC & rules,
+                serta pindahkan anggota warga ke kelompok.
               </p>
             </div>
 
@@ -263,12 +265,12 @@ export function AdminKelompokManager() {
 
           <div className="vec-card p-4">
             <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-              Total Target Komposisi
+              Kelompok dengan PIC
             </p>
             <p className="mt-1 text-3xl font-bold text-[var(--sky-deep)] tabular-nums">
-              {loading ? "—" : padTwoDigits(summary.totalTarget)}
+              {loading ? "—" : padTwoDigits(summary.totalWithPic)}
               <span className="ml-1.5 text-sm font-semibold text-[var(--text-secondary)]">
-                min. TTD
+                / {loading ? "—" : summary.totalKelompok} grup
               </span>
             </p>
           </div>
@@ -363,7 +365,7 @@ export function AdminKelompokManager() {
                 </h2>
                 <p className="text-sm text-[var(--text-secondary)]">
                   Buat kelompok warga pertama terlebih dahulu agar kamu bisa
-                  memetakan akun warga dan mengatur target komposisi MIT.
+                  memetakan akun warga ke kelompok MIT.
                 </p>
                 <button
                   type="button"
@@ -402,9 +404,9 @@ export function AdminKelompokManager() {
                     className="border-b font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
                   >
                     <th className="px-4 py-3">Nama Kelompok</th>
-                    <th className="px-4 py-3">Deskripsi</th>
-                    <th className="px-4 py-3">Target Min. Komposisi</th>
-                    <th className="px-4 py-3">Jumlah Warga</th>
+                    <th className="px-4 py-3">PIC &amp; Kontak</th>
+                    <th className="px-4 py-3">Rules / Deskripsi</th>
+                    <th className="px-4 py-3">Anggota (Lintas Angkatan)</th>
                     <th className="px-4 py-3 text-right">Aksi</th>
                   </tr>
                 </thead>
@@ -421,40 +423,75 @@ export function AdminKelompokManager() {
                         {item.namaKelompok}
                       </td>
 
-                      <td className="max-w-[280px] px-4 py-3.5 align-middle text-xs text-[var(--text-secondary)]">
-                        {item.deskripsi?.trim() ? (
-                          <span className="line-clamp-2">{item.deskripsi}</span>
+                      <td className="px-4 py-3.5 align-middle text-xs">
+                        {item.pic || item.kontakPic ? (
+                          <div className="space-y-0.5">
+                            {item.pic && (
+                              <div className="font-semibold text-[var(--text-primary)]">
+                                {item.pic.nama}
+                                {item.pic.angkatan ? ` (${item.pic.angkatan})` : ""}
+                              </div>
+                            )}
+                            {item.kontakPic && (
+                              <div className="font-mono text-[11px] text-[var(--sky-deep)]">
+                                {item.kontakPic}
+                              </div>
+                            )}
+                          </div>
+                        ) : (
+                          <span className="text-[var(--text-muted)]">—</span>
+                        )}
+                      </td>
+
+                      <td className="max-w-[260px] px-4 py-3.5 align-middle text-xs text-[var(--text-secondary)]">
+                        {item.rules?.trim() || item.deskripsi?.trim() ? (
+                          <span className="line-clamp-2 whitespace-pre-line">
+                            {item.rules?.trim() || item.deskripsi?.trim()}
+                          </span>
                         ) : (
                           <span className="text-[var(--text-muted)]">—</span>
                         )}
                       </td>
 
                       <td className="px-4 py-3.5 align-middle">
-                        <span className="font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
-                          {item.targetMinKomposisi}
-                        </span>
-                        <span className="ml-1 text-xs text-[var(--text-secondary)]">
-                          warga
-                        </span>
-                      </td>
-
-                      <td className="px-4 py-3.5 align-middle">
-                        <span
-                          style={{
-                            background:
-                              item.jumlahWarga > 0
-                                ? "var(--done-soft)"
-                                : "var(--pill-bg)",
-                            color:
-                              item.jumlahWarga > 0
-                                ? "var(--done)"
-                                : "var(--text-muted)",
-                          }}
-                          className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 font-mono text-[11px] font-bold tabular-nums"
-                        >
-                          <Users className="h-3 w-3" />
-                          <span>{item.jumlahWarga} warga</span>
-                        </span>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          <span
+                            style={{
+                              background:
+                                item.jumlahWarga > 0
+                                  ? "var(--done-soft)"
+                                  : "var(--pill-bg)",
+                              color:
+                                item.jumlahWarga > 0
+                                  ? "var(--done)"
+                                  : "var(--text-muted)",
+                            }}
+                            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums"
+                          >
+                            <Users className="h-3 w-3" />
+                            <span>{item.jumlahWarga} warga</span>
+                          </span>
+                          {Array.from(
+                            new Set(
+                              item.anggota
+                                .map((a) => a.angkatan)
+                                .filter((a): a is number => a !== null),
+                            ),
+                          )
+                            .sort((a, b) => a - b)
+                            .map((angk) => (
+                              <span
+                                key={angk}
+                                style={{
+                                  background: "var(--sky-pale)",
+                                  color: "var(--sky-deep)",
+                                }}
+                                className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
+                              >
+                                {angk}
+                              </span>
+                            ))}
+                        </div>
                       </td>
 
                       <td className="px-4 py-3.5 align-middle">

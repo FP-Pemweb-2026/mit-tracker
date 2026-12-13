@@ -95,8 +95,8 @@ export function DeleteKelompokModal({
             </p>
           )}
           <p className="font-mono text-[11px] font-semibold text-[var(--sky-deep)] tabular-nums">
-            Target min. {targetItem.targetMinKomposisi} ·{" "}
             {targetItem.jumlahWarga} warga terdaftar
+            {targetItem.pic ? ` · PIC ${targetItem.pic.nama}` : ""}
           </p>
         </div>
 

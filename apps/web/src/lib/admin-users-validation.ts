@@ -9,6 +9,7 @@ export interface UserFormValues {
   email: string;
   password: string;
   role: AdminUserRole;
+  angkatan: string; // "" or 4-digit year
   kelompokId: string; // "" or numeric string
   noKontak: string;
 }
@@ -19,6 +20,7 @@ export interface UserFormErrors {
   email?: string;
   password?: string;
   role?: string;
+  angkatan?: string;
   kelompokId?: string;
   noKontak?: string;
 }
@@ -73,6 +75,13 @@ export function validateUserForm(
     }
   }
 
+  if (values.role === "WARGA" && values.angkatan.trim() !== "") {
+    const num = Number(values.angkatan.trim());
+    if (!Number.isInteger(num) || num < 2015 || num > 2035) {
+      errors.angkatan = "Angkatan harus tahun antara 2015–2035.";
+    }
+  }
+
   if (values.noKontak.trim().length > 30) {
     errors.noKontak = "Nomor kontak maksimal 30 karakter.";
   }
@@ -113,6 +122,7 @@ export function buildCsvTemplateContent(): string {
     "email",
     "role",
     "password",
+    "angkatan",
     "nama_kelompok",
     "no_kontak",
   ];
@@ -124,6 +134,7 @@ export function buildCsvTemplateContent(): string {
       "MABA",
       "Password123!",
       "",
+      "",
       "081234567890",
     ],
     [
@@ -132,7 +143,8 @@ export function buildCsvTemplateContent(): string {
       "warga.contoh@its.ac.id",
       "WARGA",
       "Password123!",
-      "Kelompok 1",
+      "2023",
+      "Kelompok A",
       "081298765432",
     ],
   ];

@@ -16,6 +16,23 @@ import {
 } from "@/lib/maba-jadwal-utils";
 import type { MabaPermintaanItem } from "@/types/maba-permintaan";
 
+const FULL_DATETIME_ID = new Intl.DateTimeFormat("id-ID", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+function formatIsoDateTimeWib(raw: string | null): string | null {
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return `${FULL_DATETIME_ID.format(parsed)} WIB`;
+}
+
 export function CancelPermintaanModal({
   item,
   open,
@@ -55,6 +72,14 @@ export function CancelPermintaanModal({
   const trimmedReason = alasan.trim();
   const canSubmit = !submitting && (!isApproved || trimmedReason.length > 0);
 
+  const groupName = item.kelompok?.namaKelompok ?? "Kelompok Warga";
+  const scheduleText =
+    (isApproved ? formatIsoDateTimeWib(item.waktuPertemuanFinal) : null) ??
+    `${formatSlotDateLabel(item.tanggalUsulan)} · ${formatSlotTimeRange(
+      item.jamMulaiUsulan,
+      item.jamSelesaiUsulan,
+    )}`;
+
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     if (!item || submitting) return;
@@ -74,8 +99,8 @@ export function CancelPermintaanModal({
 
       showToast(
         isApproved
-          ? `Jadwal MIT dengan ${item.warga.nama} berhasil dibatalkan.`
-          : `Pengajuan MIT ke ${item.warga.nama} berhasil dibatalkan.`,
+          ? `Jadwal MIT dengan ${groupName} berhasil dibatalkan.`
+          : `Pengajuan MIT ke ${groupName} berhasil dibatalkan.`,
         "success",
       );
       setAlasan("");
@@ -112,19 +137,20 @@ export function CancelPermintaanModal({
           />
           <div className="space-y-1">
             <p className="font-bold text-[var(--text-primary)]">
-              {item.warga.nama}
-              {item.warga.kelompok
-                ? ` · ${item.warga.kelompok.namaKelompok}`
-                : ""}
+              {groupName} · {item.pesertaWarga.length} warga
             </p>
             <p className="font-mono text-[11px] text-[var(--text-secondary)]">
-              {formatSlotDateLabel(item.jadwal.tanggal)} ·{" "}
-              {formatSlotTimeRange(item.jadwal.jamMulai, item.jadwal.jamSelesai)}
+              {scheduleText}
             </p>
+            {item.pesertaMaba.length > 0 && (
+              <p className="text-[var(--text-secondary)]">
+                Peserta: {item.pesertaMaba.map((m) => m.nama).join(", ")}
+              </p>
+            )}
             {isApproved && (
               <p className="pt-0.5 text-[var(--text-secondary)]">
-                Jadwal ini sudah disetujui warga. Kuota slot warga akan otomatis
-                dibuka kembali setelah pembatalan.
+                Jadwal ini sudah disetujui warga. Warga akan menerima notifikasi
+                pembatalan beserta alasannya.
               </p>
             )}
           </div>

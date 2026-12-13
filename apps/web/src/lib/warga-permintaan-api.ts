@@ -1,6 +1,7 @@
 import { apiClient } from "@/lib/api-client";
 import type {
   ApprovePermintaanPayload,
+  ApprovePermintaanResult,
   PermintaanStatus,
   RejectPermintaanPayload,
   WargaPermintaanItem,
@@ -17,8 +18,8 @@ export function fetchWargaPermintaan(
 export function approveWargaPermintaan(
   id: number,
   payload: ApprovePermintaanPayload,
-): Promise<WargaPermintaanItem> {
-  return apiClient.patch<WargaPermintaanItem>(
+): Promise<ApprovePermintaanResult> {
+  return apiClient.patch<ApprovePermintaanResult>(
     `/warga/permintaan/${id}/approve`,
     payload,
   );

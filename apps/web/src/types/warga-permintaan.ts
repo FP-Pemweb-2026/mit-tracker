@@ -1,4 +1,10 @@
-import type { JadwalStatus } from "@/types/warga-jadwal";
+import type {
+  TodoKelompokBrief,
+  TodoMinggu,
+  TodoPesertaMaba,
+  TodoPesertaWarga,
+  TodoTtdItem,
+} from "@/types/todo";
 
 export type PermintaanStatus =
   | "PENDING"
@@ -7,60 +13,43 @@ export type PermintaanStatus =
   | "CANCELLED"
   | "COMPLETED";
 
-export interface WargaPermintaanMaba {
-  id: number;
-  nama: string;
-  nimNrp: string;
-  email?: string;
-  noKontak?: string | null;
-}
-
-export interface WargaPermintaanJadwal {
-  id: number;
-  mingguId?: number;
-  tanggal: string; // YYYY-MM-DD or ISO string
-  jamMulai: string; // HH:MM
-  jamSelesai: string; // HH:MM
-  kuotaMaks: number;
-  terisi?: number;
-  sisaKuota?: number;
-  lokasiDefault: string | null;
-  gmapsUrlDefault: string | null;
-  catatanSlot?: string | null;
-  status: JadwalStatus;
-}
-
-export interface WargaPermintaanMinggu {
-  id: number;
-  nomorMinggu: number;
-  tanggalMulai?: string;
-  tanggalSelesai?: string;
+export interface WargaPermintaanAturanWarning {
+  maxMabaPerWargaMinggu: number;
+  maxJamSelesai: string;
 }
 
 export interface WargaPermintaanItem {
   id: number;
-  jadwalId: number;
-  mabaId: number;
-  wargaId: number;
+  ketersediaanId: number;
   mingguId: number;
-  status: PermintaanStatus;
+  diajukanOlehId: number;
+  tanggalUsulan: string; // YYYY-MM-DD
+  jamMulaiUsulan: string; // HH:MM
+  jamSelesaiUsulan: string; // HH:MM
+  lokasiUsulan: string | null;
   catatanMaba: string | null;
-  kodeGrup?: string | null;
-  diajukanOlehId?: number | null;
-  diajukanOleh?: WargaPermintaanMaba | null;
-  waktuPertemuanFinal?: string | null;
-  lokasiFinal?: string | null;
-  gmapsUrlFinal?: string | null;
-  catatanWarga?: string | null;
-  alasanTolakAtauBatal?: string | null;
-  ttdDigitalUrl?: string | null;
-  approvedAt?: string | null;
-  completedAt?: string | null;
+  status: PermintaanStatus;
+  alasanTolakAtauBatal: string | null;
+  waktuPertemuanFinal: string | null;
+  lokasiFinal: string | null;
+  gmapsUrlFinal: string | null;
+  catatanWarga: string | null;
+  approvedAt: string | null;
+  completedAt: string | null;
   createdAt: string;
-  updatedAt?: string;
-  maba: WargaPermintaanMaba;
-  jadwal: WargaPermintaanJadwal;
-  minggu?: WargaPermintaanMinggu;
+  updatedAt: string;
+  minggu: TodoMinggu;
+  kelompok: TodoKelompokBrief | null;
+  ketersediaanInfo: {
+    id: number;
+    catatanKetersediaan: string | null;
+    lokasiDefault: string | null;
+    gmapsUrlDefault: string | null;
+  } | null;
+  pesertaMaba: TodoPesertaMaba[];
+  pesertaWarga: TodoPesertaWarga[];
+  ttdList: TodoTtdItem[];
+  aturanWarning?: WargaPermintaanAturanWarning;
 }
 
 export interface ApprovePermintaanPayload {
@@ -68,6 +57,11 @@ export interface ApprovePermintaanPayload {
   lokasiFinal: string;
   gmapsUrlFinal?: string | null;
   catatanWarga?: string | null;
+  wargaIds?: number[];
+}
+
+export interface ApprovePermintaanResult extends WargaPermintaanItem {
+  warnings: string[];
 }
 
 export interface RejectPermintaanPayload {

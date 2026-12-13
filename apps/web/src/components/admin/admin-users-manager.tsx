@@ -505,7 +505,7 @@ export function AdminUsersManager() {
                     className="border-b font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
                   >
                     <th className="px-4 py-3">Pengguna</th>
-                    <th className="px-4 py-3">Role</th>
+                    <th className="px-4 py-3">Role &amp; Angkatan</th>
                     <th className="px-4 py-3">Kelompok</th>
                     <th className="px-4 py-3">No. Kontak</th>
                     <th className="px-4 py-3 text-right">Aksi</th>
@@ -540,15 +540,28 @@ export function AdminUsersManager() {
                         </td>
 
                         <td className="px-4 py-3.5">
-                          <span
-                            style={{
-                              background: roleStyle.bg,
-                              color: roleStyle.color,
-                            }}
-                            className="inline-flex items-center rounded-full px-2.5 py-1 font-mono text-[11px] font-bold uppercase"
-                          >
-                            {roleStyle.label}
-                          </span>
+                          <div className="flex flex-wrap items-center gap-1.5">
+                            <span
+                              style={{
+                                background: roleStyle.bg,
+                                color: roleStyle.color,
+                              }}
+                              className="inline-flex items-center rounded-full px-2.5 py-1 font-mono text-[11px] font-bold uppercase"
+                            >
+                              {roleStyle.label}
+                            </span>
+                            {item.role === "WARGA" && item.angkatan && (
+                              <span
+                                style={{
+                                  background: "var(--sky-pale)",
+                                  color: "var(--sky-deep)",
+                                }}
+                                className="inline-flex items-center rounded-full px-2 py-0.5 font-mono text-[10.5px] font-bold"
+                              >
+                                {item.angkatan}
+                              </span>
+                            )}
+                          </div>
                         </td>
 
                         <td className="px-4 py-3.5 text-sm">

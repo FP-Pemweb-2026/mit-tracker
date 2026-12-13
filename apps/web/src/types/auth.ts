@@ -11,8 +11,10 @@ export interface AuthUser {
   nama: string;
   email: string;
   role: Role;
+  angkatan: number | null;
   kelompokId: number | null;
   noKontak: string | null;
+  savedTtdUrl: string | null;
   kelompok?: AuthKelompok | null;
 }
 
@@ -48,6 +50,11 @@ export interface LoginResult {
 export interface ChangePasswordPayload {
   currentPassword: string;
   newPassword: string;
+}
+
+export interface SaveSignatureResult {
+  id?: number;
+  savedTtdUrl: string | null;
 }
 
 export const ROLE_HOME_PATH: Record<Role, string> = {

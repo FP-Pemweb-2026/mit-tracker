@@ -45,6 +45,10 @@ export function UserFormModal({
     email: initialUser?.email ?? "",
     password: "",
     role: initialUser?.role ?? "MABA",
+    angkatan:
+      initialUser?.role === "WARGA" && initialUser.angkatan !== null
+        ? String(initialUser.angkatan)
+        : "",
     kelompokId:
       initialUser?.role === "WARGA" && initialUser.kelompokId !== null
         ? String(initialUser.kelompokId)
@@ -68,6 +72,7 @@ export function UserFormModal({
       // Reset kelompokId whenever role changes away from WARGA
       if (field === "role" && value !== "WARGA") {
         next.kelompokId = "";
+        next.angkatan = "";
       }
       return next;
     });
@@ -92,6 +97,10 @@ export function UserFormModal({
       values.role === "WARGA" && values.kelompokId.trim() !== ""
         ? Number(values.kelompokId)
         : null;
+    const parsedAngkatan =
+      values.role === "WARGA" && values.angkatan.trim() !== ""
+        ? Number(values.angkatan.trim())
+        : null;
     const normalizedNoKontak = values.noKontak.trim() || null;
 
     try {
@@ -102,6 +111,7 @@ export function UserFormModal({
           email: values.email.trim().toLowerCase(),
           password: values.password,
           role: values.role,
+          angkatan: parsedAngkatan,
           kelompokId: parsedKelompokId,
           noKontak: normalizedNoKontak,
         });
@@ -111,6 +121,7 @@ export function UserFormModal({
           nama: values.nama.trim(),
           email: values.email.trim().toLowerCase(),
           role: values.role,
+          angkatan: parsedAngkatan,
           kelompokId: parsedKelompokId,
           noKontak: normalizedNoKontak,
         };
@@ -130,6 +141,7 @@ export function UserFormModal({
             item.field === "email" ||
             item.field === "password" ||
             item.field === "role" ||
+            item.field === "angkatan" ||
             item.field === "kelompokId" ||
             item.field === "noKontak"
           ) {
@@ -342,49 +354,82 @@ export function UserFormModal({
               )}
             </div>
 
-            {/* Kelompok Warga — ONLY visible & active when role === "WARGA" */}
+            {/* Angkatan & Kelompok Warga — ONLY visible & active when role === "WARGA" */}
             {isWargaRole && (
               <div
                 style={{
                   background: "var(--card-soft-bg)",
                   borderColor: "var(--border-strong)",
                 }}
-                className="space-y-1.5 rounded-[12px] border border-dashed p-3.5"
+                className="grid grid-cols-1 gap-3 rounded-[12px] border border-dashed p-3.5 sm:grid-cols-2"
               >
-                <label
-                  htmlFor="user-kelompok"
-                  className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
-                >
-                  Kelompok Warga (Khusus Role Warga)
-                </label>
-                <select
-                  id="user-kelompok"
-                  value={values.kelompokId}
-                  onChange={(e) =>
-                    handleFieldChange("kelompokId", e.target.value)
-                  }
-                  disabled={submitting}
-                  className="mit-input h-10 w-full px-3 text-sm"
-                >
-                  <option value="">Belum Diatur / Tanpa Kelompok</option>
-                  {kelompokOptions.map((k) => (
-                    <option key={k.id} value={String(k.id)}>
-                      {k.namaKelompok}
-                    </option>
-                  ))}
-                </select>
-                {fieldErrors.kelompokId ? (
-                  <p
-                    className="text-xs font-medium"
-                    style={{ color: "var(--alert)" }}
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="user-angkatan"
+                    className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
                   >
-                    {fieldErrors.kelompokId}
-                  </p>
-                ) : (
-                  <p className="text-[11px] text-[var(--text-muted)]">
-                    Pilih kelompok warga untuk keperluan komposisi pertemuan MIT.
-                  </p>
-                )}
+                    Angkatan Warga
+                  </label>
+                  <input
+                    id="user-angkatan"
+                    type="number"
+                    min={2015}
+                    max={2035}
+                    value={values.angkatan}
+                    onChange={(e) =>
+                      handleFieldChange("angkatan", e.target.value)
+                    }
+                    placeholder="Otomatis dari NRP (mis. 2024)"
+                    disabled={submitting}
+                    className="mit-input h-10 w-full px-3 text-sm tabular-nums"
+                  />
+                  {fieldErrors.angkatan ? (
+                    <p className="text-xs font-medium" style={{ color: "var(--alert)" }}>
+                      {fieldErrors.angkatan}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Kosongkan untuk deteksi otomatis dari digit 5–6 NRP.
+                    </p>
+                  )}
+                </div>
+
+                <div className="space-y-1.5">
+                  <label
+                    htmlFor="user-kelompok"
+                    className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+                  >
+                    Kelompok Warga
+                  </label>
+                  <select
+                    id="user-kelompok"
+                    value={values.kelompokId}
+                    onChange={(e) =>
+                      handleFieldChange("kelompokId", e.target.value)
+                    }
+                    disabled={submitting}
+                    className="mit-input h-10 w-full px-3 text-sm"
+                  >
+                    <option value="">Belum Diatur / Tanpa Kelompok</option>
+                    {kelompokOptions.map((k) => (
+                      <option key={k.id} value={String(k.id)}>
+                        {k.namaKelompok}
+                      </option>
+                    ))}
+                  </select>
+                  {fieldErrors.kelompokId ? (
+                    <p
+                      className="text-xs font-medium"
+                      style={{ color: "var(--alert)" }}
+                    >
+                      {fieldErrors.kelompokId}
+                    </p>
+                  ) : (
+                    <p className="text-[11px] text-[var(--text-muted)]">
+                      Grup MIT warga (lintas angkatan).
+                    </p>
+                  )}
+                </div>
               </div>
             )}
 

@@ -1,26 +1,22 @@
 import { apiClient } from "@/lib/api-client";
 import type {
+  CreateMabaPermintaanPayload,
   ListMabaPermintaanParams,
   MabaPermintaanItem,
 } from "@/types/maba-permintaan";
 
 export const mabaPermintaanApi = {
   list(params: ListMabaPermintaanParams = {}) {
-    const query = new URLSearchParams();
-    if (params.status) {
-      query.set("status", params.status);
-    }
-    if (params.mingguId !== undefined) {
-      query.set("mingguId", String(params.mingguId));
-    }
-    const qs = query.toString();
-    return apiClient.get<MabaPermintaanItem[]>(
-      qs ? `/maba/permintaan?${qs}` : "/maba/permintaan",
-    );
+    return apiClient.get<MabaPermintaanItem[]>("/maba/permintaan", {
+      params: { status: params.status, mingguId: params.mingguId },
+    });
   },
 
-  create(payload: { jadwalId: number; catatanMaba?: string | null }) {
-    return apiClient.post<MabaPermintaanItem>("/maba/permintaan", payload);
+  create(payload: CreateMabaPermintaanPayload) {
+    return apiClient.post<MabaPermintaanItem & { warnings: string[] }>(
+      "/maba/permintaan",
+      payload,
+    );
   },
 
   cancel(id: number, payload: { alasan?: string | null } = {}) {

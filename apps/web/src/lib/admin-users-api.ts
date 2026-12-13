@@ -15,6 +15,7 @@ export const adminUsersApi = {
       params: {
         role: params?.role,
         kelompokId: params?.kelompokId,
+        angkatan: params?.angkatan,
         search: trimmedSearch ? trimmedSearch : undefined,
       },
     });

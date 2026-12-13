@@ -193,8 +193,10 @@ export function ImportUsersCsvModal({
               </p>
               <p className="text-[var(--text-muted)]">
                 Opsional:{" "}
-                <code className="font-mono">nama_kelompok, no_kontak</code> ·
-                Maks. {MAX_CSV_FILE_SIZE_LABEL}
+                <code className="font-mono">
+                  angkatan, nama_kelompok, no_kontak
+                </code>{" "}
+                · Maks. {MAX_CSV_FILE_SIZE_LABEL}
               </p>
             </div>
 

@@ -1,12 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, Loader2, Users, X } from "lucide-react";
+import { AlertTriangle, Loader2, X } from "lucide-react";
 import { isApiError } from "@/lib/api-client";
 import {
   formatSlotTanggal,
   validateRejectReason,
-  type PermintaanGroupInfo,
 } from "@/lib/warga-permintaan-validation";
 import type {
   RejectPermintaanPayload,
@@ -15,8 +14,6 @@ import type {
 
 interface RejectPermintaanModalProps {
   item: WargaPermintaanItem;
-  isSlotFull: boolean;
-  groupInfo?: PermintaanGroupInfo;
   onClose: () => void;
   onSubmitReject: (
     id: number,
@@ -25,26 +22,24 @@ interface RejectPermintaanModalProps {
 }
 
 const QUICK_REASONS = [
-  "Kuota slot sudah penuh, silakan pilih slot lain.",
-  "Jadwal bentrok dengan kegiatan lain.",
-  "Ada keperluan mendadak di jam tersebut.",
+  "Jadwal kelompok pada jam tersebut sedang bentrok.",
+  "Ada agenda mendadak, silakan ajukan waktu lain.",
+  "Mohon ajukan ulang dengan tanggal atau jam yang berbeda.",
 ] as const;
 
 export function RejectPermintaanModal({
   item,
-  isSlotFull,
-  groupInfo,
   onClose,
   onSubmitReject,
 }: RejectPermintaanModalProps) {
-  const [alasan, setAlasan] = useState(() =>
-    isSlotFull ? QUICK_REASONS[0] : "",
-  );
+  const [alasan, setAlasan] = useState("");
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
   const [formError, setFormError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
 
   const isSubmitDisabled = submitting || alasan.trim().length === 0;
+  const leadMaba =
+    item.pesertaMaba.find((m) => m.isPengaju) ?? item.pesertaMaba[0];
 
   useEffect(() => {
     function handleKeyDown(event: KeyboardEvent) {
@@ -102,218 +97,140 @@ export function RejectPermintaanModal({
         }
       }}
     >
-      <div className="vec-card flex max-h-[90vh] w-full max-w-[460px] flex-col overflow-hidden">
-        {/* Header */}
+      <div className="vec-card flex max-h-[90vh] w-full max-w-[500px] flex-col overflow-hidden">
         <div
-          className="flex shrink-0 items-center justify-between border-b px-5 py-3.5"
           style={{
-            background: "var(--topbar-grad)",
-            borderColor: "var(--border-soft)",
-            color: "#ffffff",
+            background: "var(--card-soft-bg)",
+            borderColor: "var(--divider)",
           }}
+          className="flex shrink-0 items-center justify-between border-b px-5 py-4"
         >
-          <h2
-            id="reject-permintaan-title"
-            className="font-mono text-xs font-bold uppercase tracking-wider"
-          >
-            Tolak Permintaan MIT
-          </h2>
+          <div>
+            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--alert)]">
+              TOLAK PERMINTAAN MIT
+            </p>
+            <h2
+              id="reject-permintaan-title"
+              className="text-base font-bold text-[var(--text-primary)]"
+            >
+              Konfirmasi Penolakan
+            </h2>
+          </div>
+
           <button
             type="button"
             disabled={submitting}
             onClick={onClose}
-            aria-label="Tutup modal tolak permintaan"
-            className="flex h-7 w-7 cursor-pointer items-center justify-center rounded-[8px] border border-white/25 text-white hover:bg-white/15 disabled:cursor-not-allowed disabled:opacity-50"
+            aria-label="Tutup modal tolak"
+            className="vec-btn flex h-8 w-8 items-center justify-center"
           >
             <X className="h-4 w-4" />
           </button>
         </div>
 
-        {/* Scrollable Body */}
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="flex-1 space-y-4 overflow-y-auto p-5"
+          className="space-y-4 overflow-y-auto px-5 py-4"
         >
-          <div className="flex items-start gap-3">
-            <div
-              className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
-              style={{
-                background: "var(--alert-soft)",
-                color: "var(--alert)",
-              }}
-            >
-              <AlertTriangle className="h-4 w-4" />
-            </div>
-            <div className="space-y-1">
-              <p
-                className="text-base font-bold"
-                style={{ color: "var(--text-primary)" }}
-              >
-                Tolak permintaan MIT ini?
-              </p>
-              <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-                Alasan penolakan akan dikirimkan ke Maba agar dapat mengajukan
-                ulang di slot lain.
-              </p>
-            </div>
-          </div>
-
           <div
-            className="space-y-1 rounded-[12px] border p-3 text-xs"
             style={{
               background: "var(--subcard-bg)",
               borderColor: "var(--border-soft)",
             }}
+            className="space-y-1 rounded-[12px] border p-3 text-xs"
           >
-            <p className="font-bold" style={{ color: "var(--text-primary)" }}>
-              {item.maba.nama}{" "}
-              <span
-                className="font-mono tabular-nums"
-                style={{ color: "var(--sky-deep)" }}
-              >
-                ({item.maba.nimNrp})
-              </span>
+            <p className="font-bold text-[var(--text-primary)]">
+              {leadMaba
+                ? item.pesertaMaba.length > 1
+                  ? `${leadMaba.nama} (+${item.pesertaMaba.length - 1} Maba)`
+                  : leadMaba.nama
+                : "Permintaan Maba"}
             </p>
-            <p
-              className="font-mono text-[11px] font-bold tabular-nums"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              {formatSlotTanggal(item.jadwal.tanggal)} · {item.jadwal.jamMulai}{" "}
-              – {item.jadwal.jamSelesai} WIB
+            <p className="font-mono text-[11px] text-[var(--text-secondary)]">
+              {formatSlotTanggal(item.tanggalUsulan)} ·{" "}
+              {item.jamMulaiUsulan.slice(0, 5)}–
+              {item.jamSelesaiUsulan.slice(0, 5)} WIB
             </p>
           </div>
 
-          {groupInfo && groupInfo.members.length > 1 && (
-            <div
-              className="flex items-start gap-2 rounded-[10px] border px-3 py-2 text-xs"
-              style={{
-                background: "var(--sky-pale)",
-                borderColor: "var(--badge-border)",
-                color: "var(--text-secondary)",
-              }}
-            >
-              <Users
-                className="mt-0.5 h-3.5 w-3.5 shrink-0"
-                style={{ color: "var(--sky-deep)" }}
-              />
-              <span>
-                Permintaan ini bagian dari Grup{" "}
-                <strong style={{ color: "var(--text-primary)" }}>
-                  {groupInfo.kodeGrup}
-                </strong>
-                . Penolakan ini hanya berlaku untuk{" "}
-                <strong style={{ color: "var(--text-primary)" }}>
-                  {item.maba.nama}
-                </strong>
-                .
-              </span>
+          <div className="space-y-1.5">
+            <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              Pilih Alasan Cepat
+            </span>
+            <div className="flex flex-wrap gap-1.5">
+              {QUICK_REASONS.map((reason) => (
+                <button
+                  key={reason}
+                  type="button"
+                  onClick={() => {
+                    setAlasan(reason);
+                    setFieldError(undefined);
+                  }}
+                  className="vec-btn px-2.5 py-1 text-left text-[11px]"
+                >
+                  {reason}
+                </button>
+              ))}
             </div>
-          )}
+          </div>
+
+          <label className="block space-y-1">
+            <span className="block font-mono text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+              Alasan Penolakan *
+            </span>
+            <textarea
+              rows={3}
+              value={alasan}
+              onChange={(e) => {
+                setAlasan(e.target.value);
+                if (fieldError) setFieldError(undefined);
+              }}
+              placeholder="Tuliskan alasan penolakan yang jelas untuk Maba..."
+              className="mit-input w-full px-3 py-2 text-xs"
+            />
+            {fieldError && (
+              <span className="block text-xs font-semibold text-[var(--alert)]">
+                {fieldError}
+              </span>
+            )}
+          </label>
 
           {formError && (
             <div
               role="alert"
-              className="flex items-start gap-2 rounded-[12px] border px-3 py-2 text-xs font-medium"
               style={{
                 background: "var(--alert-soft)",
                 borderColor: "var(--alert)",
                 color: "var(--alert)",
               }}
+              className="flex items-start gap-2 rounded-[10px] border px-3 py-2 text-xs font-medium"
             >
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
               <span>{formError}</span>
             </div>
           )}
 
-          {/* Quick reason chips */}
-          <div className="space-y-1.5">
-            <p
-              className="font-mono text-[10px] font-bold uppercase tracking-wider"
-              style={{ color: "var(--text-muted)" }}
-            >
-              Pilih Alasan Cepat
-            </p>
-            <div className="flex flex-wrap gap-1.5">
-              {QUICK_REASONS.map((preset) => (
-                <button
-                  key={preset}
-                  type="button"
-                  disabled={submitting}
-                  onClick={() => {
-                    setAlasan(preset);
-                    setFieldError(undefined);
-                    setFormError(null);
-                  }}
-                  className="cursor-pointer rounded-full border px-2.5 py-1 text-left text-[11px] font-semibold transition-colors disabled:cursor-not-allowed disabled:opacity-50"
-                  style={{
-                    background: "var(--pill-bg)",
-                    borderColor: "var(--border-soft)",
-                    color: "var(--pill-text)",
-                  }}
-                >
-                  {preset}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          {/* Alasan textarea */}
-          <div className="space-y-1">
-            <label
-              htmlFor="reject-alasan"
-              className="block font-mono text-[11px] font-bold uppercase tracking-wider"
-              style={{ color: "var(--text-secondary)" }}
-            >
-              Alasan Penolakan <span style={{ color: "var(--alert)" }}>*</span>
-            </label>
-            <textarea
-              id="reject-alasan"
-              rows={3}
-              maxLength={500}
-              placeholder="Tuliskan alasan singkat penolakan..."
-              value={alasan}
-              onChange={(e) => {
-                setAlasan(e.target.value);
-                setFieldError(undefined);
-                setFormError(null);
-              }}
-              className="mit-input w-full px-3 py-2 text-sm"
-              style={
-                fieldError ? { borderColor: "var(--alert)" } : undefined
-              }
-              required
-            />
-            {fieldError && (
-              <p
-                className="text-xs font-medium"
-                style={{ color: "var(--alert)" }}
-              >
-                {fieldError}
-              </p>
-            )}
-          </div>
-
           <div
-            className="flex items-center justify-end gap-2.5 border-t pt-4"
             style={{ borderColor: "var(--divider)" }}
+            className="flex flex-wrap items-center justify-end gap-2 border-t pt-3.5"
           >
             <button
               type="button"
               disabled={submitting}
               onClick={onClose}
-              className="vec-btn px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider disabled:cursor-not-allowed disabled:opacity-50"
+              className="vec-btn px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider"
             >
               Batal
             </button>
             <button
               type="submit"
               disabled={isSubmitDisabled}
-              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[11px] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-white transition-opacity hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50"
-              style={{ background: "var(--alert)" }}
+              style={{ background: "var(--alert)", color: "#FFFFFF" }}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[11px] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider disabled:opacity-55"
             >
               {submitting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-              <span>{submitting ? "Menolak..." : "Ya, Tolak Permintaan"}</span>
+              <span>{submitting ? "Menolak..." : "Tolak Permintaan"}</span>
             </button>
           </div>
         </form>
