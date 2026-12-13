@@ -27,11 +27,11 @@ const ToastContext = createContext<ToastContextValue | null>(null);
 
 const TOAST_DURATION_MS = 4500;
 
-const VARIANT_DOT_CLASS: Record<ToastVariant, string> = {
-  info: "bg-[#2448B8]",
-  success: "bg-[#2C8A5C]",
-  warning: "bg-[#FFD93B]",
-  error: "bg-[#E8512F]",
+const VARIANT_DOT_STYLE: Record<ToastVariant, string> = {
+  info: "var(--sky-logo)",
+  success: "var(--done)",
+  warning: "var(--pending)",
+  error: "var(--alert)",
 };
 
 export function ToastProvider({ children }: { children: ReactNode }) {
@@ -86,18 +86,19 @@ export function ToastProvider({ children }: { children: ReactNode }) {
             <div
               key={toast.id}
               role="status"
-              className="pointer-events-auto flex items-start gap-2.5 rounded-[5px] border-2 border-[#12172E] bg-white px-3.5 py-2.5 text-sm text-[#12172E] shadow-[4px_4px_0_#12172E]"
+              className="vec-card pointer-events-auto flex items-start gap-2.5 px-3.5 py-3 text-sm text-[var(--text-primary)]"
             >
               <span
                 aria-hidden="true"
-                className={`mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full border border-[#12172E] ${VARIANT_DOT_CLASS[toast.variant]}`}
+                style={{ backgroundColor: VARIANT_DOT_STYLE[toast.variant] }}
+                className="mt-1.5 h-2.5 w-2.5 shrink-0 rounded-full"
               />
               <p className="flex-1 text-xs font-medium leading-relaxed">{toast.message}</p>
               <button
                 type="button"
                 onClick={() => dismissToast(toast.id)}
                 aria-label="Tutup notifikasi"
-                className="shrink-0 rounded-[3px] px-1 text-xs font-bold text-[#525B7A] hover:text-[#12172E]"
+                className="shrink-0 rounded-md px-1.5 py-0.5 text-xs font-bold text-[var(--text-secondary)] hover:bg-[var(--pill-bg)] hover:text-[var(--text-primary)] cursor-pointer"
               >
                 ×
               </button>
