@@ -1,0 +1,134 @@
+name: CD
+
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+    branches: [main]
+  workflow_dispatch:
+    inputs:
+      target:
+        description: "Deploy target (all, be, fe, db)"
+        required: false
+        default: "all"
+        type: choice
+        options:
+          - all
+          - be
+          - fe
+          - db
+
+concurrency:
+  group: cd-deploy
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  deploy:
+    name: Deploy to Server
+    runs-on: ubuntu-latest
+    if: >-
+      github.event_name == 'workflow_dispatch' ||
+      (github.event.workflow_run.event == 'push' &&
+       github.event.workflow_run.conclusion == 'success')
+
+    steps:
+      - name: Validate deployment configuration
+        env:
+          SERVER_HOST: ${{ vars.SERVER_HOST }}
+          SERVER_USER: ${{ vars.SERVER_USER }}
+          SERVER_PORT: ${{ vars.SERVER_PORT }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          missing=0
+          for name in SERVER_HOST SERVER_USER DEPLOY_PATH SSH_PRIVATE_KEY; do
+            eval "val=\$$name"
+            if [ -z "$val" ]; then
+              echo "::error::Missing required configuration: $name"
+              missing=1
+            fi
+          done
+          if [ "$missing" -ne 0 ]; then
+            exit 1
+          fi
+          echo "Target host: $SERVER_USER@$SERVER_HOST:${SERVER_PORT:-22}"
+          echo "Deploy path: $DEPLOY_PATH"
+
+      - name: Setup SSH
+        env:
+          SERVER_HOST: ${{ vars.SERVER_HOST }}
+          SERVER_PORT: ${{ vars.SERVER_PORT }}
+          SSH_PRIVATE_KEY: ${{ secrets.SSH_PRIVATE_KEY }}
+        run: |
+          mkdir -p ~/.ssh
+          chmod 700 ~/.ssh
+
+          printf '%s\n' "$SSH_PRIVATE_KEY" > ~/.ssh/deploy_key
+          chmod 600 ~/.ssh/deploy_key
+
+          PORT="${SERVER_PORT:-22}"
+          ssh-keyscan -T 15 -p "$PORT" -H "$SERVER_HOST" >> ~/.ssh/known_hosts
+          chmod 644 ~/.ssh/known_hosts
+
+      - name: Deploy via SSH
+        env:
+          SERVER_HOST: ${{ vars.SERVER_HOST }}
+          SERVER_USER: ${{ vars.SERVER_USER }}
+          SERVER_PORT: ${{ vars.SERVER_PORT }}
+          DEPLOY_PATH: ${{ vars.DEPLOY_PATH }}
+          DEPLOY_TARGET: ${{ inputs.target || 'all' }}
+        run: |
+          PORT="${SERVER_PORT:-22}"
+
+          ssh -i ~/.ssh/deploy_key \
+              -p "$PORT" \
+              -o BatchMode=yes \
+              -o StrictHostKeyChecking=yes \
+              -o ConnectTimeout=15 \
+              "${SERVER_USER}@${SERVER_HOST}" \
+              "DEPLOY_PATH=$(printf '%q' "$DEPLOY_PATH") DEPLOY_TARGET=$(printf '%q' "$DEPLOY_TARGET") bash -s" <<'EOF'
+          set -euo pipefail
+
+          echo "==> Entering deploy path: ${DEPLOY_PATH}"
+          cd "${DEPLOY_PATH}"
+
+          echo "==> Pulling latest main branch"
+          git fetch origin main
+          git checkout main
+          git reset --hard origin/main
+
+          echo "==> Running make deploy-${DEPLOY_TARGET}"
+          make "deploy-${DEPLOY_TARGET}"
+
+          echo "==> Waiting for services to settle"
+          sleep 5
+
+          echo "==> Container status"
+          make status
+
+          if [ "${DEPLOY_TARGET}" = "all" ] || [ "${DEPLOY_TARGET}" = "be" ]; then
+            echo "==> Checking API health"
+            API_PORT=$(grep -E '^API_PORT=' .env 2>/dev/null | tail -n 1 | cut -d= -f2 | tr -d '"\r ' || true)
+            API_PORT="${API_PORT:-4000}"
+            for i in $(seq 1 15); do
+              if curl -fsS "http://localhost:${API_PORT}/health"; then
+                echo ""
+                echo "==> API is healthy!"
+                break
+              fi
+              if [ "$i" -eq 15 ]; then
+                echo "::error::API health check failed after 15 attempts"
+                docker logs app-api --tail 50 || true
+                exit 1
+              fi
+              sleep 2
+            done
+          fi
+          EOF
+
+      - name: Cleanup SSH key
+        if: always()
+        run: rm -rf ~/.ssh/deploy_key
