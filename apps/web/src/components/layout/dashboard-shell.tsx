@@ -35,7 +35,7 @@ interface NavItem {
 const ROLE_NAV_ITEMS: Record<Role, NavItem[]> = {
   MABA: [
     { code: "01", label: "Beranda", href: "/maba", exact: true },
-    { code: "02", label: "Cari Warga", href: "/maba#cari-warga" },
+    { code: "02", label: "Cari Warga", href: "/maba/cari" },
     { code: "03", label: "Permintaanku", href: "/maba/permintaan" },
   ],
   WARGA: [

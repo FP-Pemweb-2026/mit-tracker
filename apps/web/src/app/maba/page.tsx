@@ -11,10 +11,7 @@ import { FolderPageFrame } from "@/components/ui/folder-page-frame";
 import { useAuth } from "@/context/auth-context";
 import { isApiError } from "@/lib/api-client";
 import { mabaDashboardApi } from "@/lib/maba-dashboard-api";
-import {
-  buildCassetteWeeks,
-  computeAngkatanThresholds,
-} from "@/lib/maba-dashboard-utils";
+import { buildCassetteWeeks } from "@/lib/maba-dashboard-utils";
 import type {
   MabaDashboardData,
   MabaRiwayatTtdItem,
@@ -96,12 +93,14 @@ export default function MabaDashboardPage() {
     [dashboard, mingguList, riwayat, upcomingTodos],
   );
 
-  const angkatanThresholds = useMemo(
-    () => computeAngkatanThresholds(riwayat),
-    [riwayat],
-  );
-
   const totalTtdSah = dashboard?.totalTtdSah ?? 0;
+  const targetTotalTtd = useMemo(() => {
+    const sum = (dashboard?.komposisi ?? []).reduce(
+      (acc, item) => acc + Math.max(0, item.target),
+      0,
+    );
+    return sum > 0 ? sum : 100;
+  }, [dashboard]);
 
   return (
     <FolderPageFrame title="BERANDA">
@@ -140,14 +139,17 @@ export default function MabaDashboardPage() {
         <TodoReminderCard onItemsChange={handleTodoItemsChange} />
       </div>
 
-      {/* Row 2: Komposisi Kelompok / Threshold Angkatan (Left) | Total TTD Sah (Right) */}
+      {/* Row 2: Komposisi Kelompok (Left) | Total TTD Sah (Right) */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.55fr)_minmax(280px,1fr)] items-stretch">
         <CompositionTrackerCard
           komposisi={dashboard?.komposisi ?? []}
-          angkatan={angkatanThresholds}
           loading={loading}
         />
-        <TotalTtdCard totalTtdSah={totalTtdSah} loading={loading} />
+        <TotalTtdCard
+          totalTtdSah={totalTtdSah}
+          targetTotal={targetTotalTtd}
+          loading={loading}
+        />
       </div>
 
       {/* Row 3: Riwayat Tanda Tangan Sah */}
