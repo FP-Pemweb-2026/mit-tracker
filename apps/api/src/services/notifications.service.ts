@@ -6,6 +6,59 @@ import { redis } from "../lib/redis";
 const UNREAD_CACHE_PREFIX = "notif:unread:";
 const UNREAD_CACHE_TTL_SECONDS = 60;
 
+export interface NotificationRecord {
+  id: number;
+  judul: string;
+  pesan: string;
+  tipe: NotifikasiTipe;
+  refPermintaanId: number | null;
+  isRead: boolean;
+  createdAt: Date;
+}
+
+export type NotificationStreamEvent =
+  | { type: "snapshot"; unreadCount: number; items: NotificationRecord[] }
+  | { type: "created"; unreadCount: number; item: NotificationRecord }
+  | { type: "read"; unreadCount: number; notificationId: number }
+  | { type: "read_all"; unreadCount: number };
+
+type NotificationStreamListener = (event: NotificationStreamEvent) => void;
+
+const sseSubscribers = new Map<number, Set<NotificationStreamListener>>();
+
+export function subscribeUserNotifications(
+  userId: number,
+  listener: NotificationStreamListener
+): () => void {
+  let set = sseSubscribers.get(userId);
+  if (!set) {
+    set = new Set();
+    sseSubscribers.set(userId, set);
+  }
+  set.add(listener);
+
+  return () => {
+    const current = sseSubscribers.get(userId);
+    if (!current) return;
+    current.delete(listener);
+    if (current.size === 0) {
+      sseSubscribers.delete(userId);
+    }
+  };
+}
+
+function publishToUser(userId: number, event: NotificationStreamEvent): void {
+  const listeners = sseSubscribers.get(userId);
+  if (!listeners || listeners.size === 0) return;
+  for (const listener of listeners) {
+    try {
+      listener(event);
+    } catch {
+      // Ignore individual broken stream listener errors
+    }
+  }
+}
+
 export interface CreateNotificationInput {
   userId: number;
   judul: string;
@@ -91,7 +144,7 @@ async function getUnreadCount(userId: number): Promise<number> {
  */
 export async function createNotificationSafe(input: CreateNotificationInput): Promise<void> {
   try {
-    await prisma.notifikasi.create({
+    const created = await prisma.notifikasi.create({
       data: {
         userId: input.userId,
         judul: input.judul,
@@ -99,8 +152,26 @@ export async function createNotificationSafe(input: CreateNotificationInput): Pr
         tipe: input.tipe,
         refPermintaanId: input.refPermintaanId ?? null,
       },
+      select: {
+        id: true,
+        judul: true,
+        pesan: true,
+        tipe: true,
+        refPermintaanId: true,
+        isRead: true,
+        createdAt: true,
+      },
     });
     await invalidateUnreadCountCache(input.userId);
+
+    if (sseSubscribers.has(input.userId)) {
+      const unreadCount = await getUnreadCount(input.userId);
+      publishToUser(input.userId, {
+        type: "created",
+        unreadCount,
+        item: created,
+      });
+    }
   } catch (err) {
     console.error(
       "[notifications] Failed to create notification:",
@@ -159,6 +230,15 @@ export async function markNotificationRead(userId: number, notificationId: numbe
 
   await invalidateUnreadCountCache(userId);
 
+  if (sseSubscribers.has(userId)) {
+    const unreadCount = await getUnreadCount(userId);
+    publishToUser(userId, {
+      type: "read",
+      unreadCount,
+      notificationId: updated.id,
+    });
+  }
+
   return {
     id: updated.id,
     judul: updated.judul,
@@ -180,6 +260,13 @@ export async function markAllNotificationsRead(userId: number) {
   });
 
   await invalidateUnreadCountCache(userId);
+
+  if (sseSubscribers.has(userId)) {
+    publishToUser(userId, {
+      type: "read_all",
+      unreadCount: 0,
+    });
+  }
 
   return {
     updatedCount: result.count,

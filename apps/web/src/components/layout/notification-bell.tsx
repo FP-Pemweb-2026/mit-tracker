@@ -10,54 +10,112 @@ import {
   RefreshCw,
 } from "lucide-react";
 import { useAuth } from "@/context/auth-context";
-import { isApiError } from "@/lib/api-client";
+import { getAccessToken, getApiBaseUrl, isApiError } from "@/lib/api-client";
 import {
   formatNotificationBadgeCount,
   formatRelativeNotificationTime,
   notificationsApi,
 } from "@/lib/notifications-api";
 import type { Role } from "@/types/auth";
-import type { NotificationItem } from "@/types/notifications";
+import type {
+  NotificationItem,
+  NotificationStreamEvent,
+} from "@/types/notifications";
 
-const POLL_INTERVAL_MS = 45_000;
+const MAX_ITEMS = 20;
+const INITIAL_RECONNECT_MS = 2_000;
+const MAX_RECONNECT_MS = 20_000;
+
+function normalizeNotificationType(tipe: string): string {
+  switch (tipe.toUpperCase()) {
+    case "REQUEST":
+    case "REQUEST_BARU":
+      return "REQUEST";
+    case "APPROVED":
+    case "REQUEST_ACC":
+      return "APPROVED";
+    case "REJECTED":
+    case "REQUEST_DITOLAK":
+      return "REJECTED";
+    case "CANCELLED":
+    case "JADWAL_DIBATALKAN":
+      return "CANCELLED";
+    case "COMPLETED":
+    case "TTD_SELESAI":
+      return "COMPLETED";
+    case "REMINDER":
+    case "PENGINGAT_JADWAL":
+      return "REMINDER";
+    default:
+      return tipe.toUpperCase();
+  }
+}
 
 function resolveNotificationTargetPath(
   role: Role | undefined,
   item: NotificationItem,
 ): string | null {
   if (!role) return null;
+  const normalized = normalizeNotificationType(item.tipe);
+
   if (role === "WARGA") {
-    if (item.tipe === "REQUEST_BARU") return "/warga/request";
+    if (
+      normalized === "REQUEST" ||
+      normalized === "CANCELLED" ||
+      normalized === "REJECTED"
+    ) {
+      return "/warga/request";
+    }
     return "/warga";
   }
+
   if (role === "MABA") {
-    if (item.tipe === "TTD_SELESAI") return "/maba";
+    if (normalized === "COMPLETED" || normalized === "REMINDER") {
+      return "/maba";
+    }
     return "/maba/permintaan";
   }
+
   return "/admin";
 }
 
 function getTypeAccent(tipe: string): { bg: string; color: string; label: string } {
-  switch (tipe) {
-    case "REQUEST_ACC":
-    case "TTD_SELESAI":
+  switch (normalizeNotificationType(tipe)) {
+    case "APPROVED":
       return {
         bg: "var(--done-soft)",
         color: "var(--done)",
-        label: tipe === "TTD_SELESAI" ? "TTD Sah" : "Disetujui",
+        label: "Disetujui",
       };
-    case "REQUEST_DITOLAK":
-    case "JADWAL_DIBATALKAN":
+    case "COMPLETED":
+      return {
+        bg: "var(--done-soft)",
+        color: "var(--done)",
+        label: "TTD Sah",
+      };
+    case "REJECTED":
       return {
         bg: "var(--alert-soft)",
         color: "var(--alert)",
-        label: tipe === "REQUEST_DITOLAK" ? "Ditolak" : "Dibatalkan",
+        label: "Ditolak",
       };
-    case "REQUEST_BARU":
+    case "CANCELLED":
+      return {
+        bg: "var(--alert-soft)",
+        color: "var(--alert)",
+        label: "Dibatalkan",
+      };
+    case "REQUEST":
       return {
         bg: "var(--sky-pale)",
         color: "var(--sky-deep)",
         label: "Request Baru",
+      };
+    case "REMINDER":
+      return {
+        bg: "var(--sky-pale)",
+        color: "var(--sky-deep)",
+        label: "Pengingat",
       };
     default:
       return {
@@ -81,54 +139,182 @@ export function NotificationBell() {
   const [busyItemId, setBusyItemId] = useState<number | null>(null);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  const fetchNotifications = useCallback(async (showSpinner = false) => {
-    if (!isAuthenticated) return;
-    if (showSpinner) setLoading(true);
-    try {
-      const data = await notificationsApi.list(20);
-      setUnreadCount(data.unreadCount);
-      setItems(data.items);
-      setErrorMessage(null);
-    } catch (error) {
-      if (showSpinner) {
-        setErrorMessage(
-          isApiError(error)
-            ? error.message
-            : "Gagal memuat daftar notifikasi.",
-        );
-      }
-    } finally {
-      if (showSpinner) setLoading(false);
-    }
-  }, [isAuthenticated]);
-
-  // Initial load + periodic polling while page is visible
-  useEffect(() => {
-    if (!isAuthenticated) return;
-    let active = true;
-
-    notificationsApi
-      .list(20)
-      .then((data) => {
-        if (!active) return;
+  const fetchNotifications = useCallback(
+    async (showSpinner = false) => {
+      if (!isAuthenticated) return;
+      if (showSpinner) setLoading(true);
+      try {
+        const data = await notificationsApi.list(MAX_ITEMS);
         setUnreadCount(data.unreadCount);
         setItems(data.items);
-      })
-      .catch(() => {
-        // Silent background fetch failure
-      });
+        setErrorMessage(null);
+      } catch (error) {
+        if (showSpinner) {
+          setErrorMessage(
+            isApiError(error)
+              ? error.message
+              : "Gagal memuat daftar notifikasi.",
+          );
+        }
+      } finally {
+        if (showSpinner) setLoading(false);
+      }
+    },
+    [isAuthenticated],
+  );
 
-    const intervalId = window.setInterval(() => {
+  const applyStreamEvent = useCallback((event: NotificationStreamEvent) => {
+    setErrorMessage(null);
+    switch (event.type) {
+      case "snapshot":
+        setUnreadCount(event.unreadCount);
+        setItems(event.items);
+        break;
+      case "created":
+        setUnreadCount(event.unreadCount);
+        setItems((prev) => {
+          const withoutDup = prev.filter((row) => row.id !== event.item.id);
+          return [event.item, ...withoutDup].slice(0, MAX_ITEMS);
+        });
+        break;
+      case "read":
+        setUnreadCount(event.unreadCount);
+        setItems((prev) =>
+          prev.map((row) =>
+            row.id === event.notificationId ? { ...row, isRead: true } : row,
+          ),
+        );
+        break;
+      case "read_all":
+        setUnreadCount(event.unreadCount);
+        setItems((prev) => prev.map((row) => ({ ...row, isRead: true })));
+        break;
+    }
+  }, []);
+
+  // Real-time SSE stream with auto-reconnect + focus/visibility resync
+  useEffect(() => {
+    if (!isAuthenticated) return;
+
+    let cancelled = false;
+    let reconnectTimer: number | undefined;
+    let activeController: AbortController | null = null;
+    let backoffMs = INITIAL_RECONNECT_MS;
+
+    const scheduleReconnect = () => {
+      if (cancelled) return;
+      if (reconnectTimer !== undefined) {
+        window.clearTimeout(reconnectTimer);
+      }
+      const delay = backoffMs;
+      backoffMs = Math.min(backoffMs * 2, MAX_RECONNECT_MS);
+      reconnectTimer = window.setTimeout(() => {
+        void connectStream();
+      }, delay);
+    };
+
+    async function connectStream() {
+      if (cancelled) return;
+
+      activeController?.abort();
+      const controller = new AbortController();
+      activeController = controller;
+
+      try {
+        const headers = new Headers({
+          Accept: "text/event-stream",
+        });
+        const token = getAccessToken();
+        if (token) {
+          headers.set("Authorization", `Bearer ${token}`);
+        }
+
+        const response = await fetch(
+          `${getApiBaseUrl()}/notifications/stream?limit=${MAX_ITEMS}`,
+          {
+            method: "GET",
+            headers,
+            credentials: "include",
+            cache: "no-store",
+            signal: controller.signal,
+          },
+        );
+
+        if (response.status === 401 || response.status === 403) {
+          return;
+        }
+
+        if (!response.ok || !response.body) {
+          scheduleReconnect();
+          return;
+        }
+
+        backoffMs = INITIAL_RECONNECT_MS;
+        const reader = response.body.getReader();
+        const decoder = new TextDecoder();
+        let buffer = "";
+
+        while (!cancelled) {
+          const { value, done } = await reader.read();
+          if (done) break;
+          buffer += decoder.decode(value, { stream: true });
+          const normalized = buffer.replace(/\r\n/g, "\n");
+          const blocks = normalized.split("\n\n");
+          buffer = blocks.pop() ?? "";
+
+          for (const block of blocks) {
+            const dataLines = block
+              .split("\n")
+              .filter((line) => line.startsWith("data:"))
+              .map((line) => line.slice(5).trimStart());
+            if (dataLines.length === 0) continue;
+
+            try {
+              const parsed = JSON.parse(
+                dataLines.join("\n"),
+              ) as NotificationStreamEvent;
+              if (!cancelled && parsed && typeof parsed.type === "string") {
+                applyStreamEvent(parsed);
+              }
+            } catch {
+              // Ignore malformed SSE payload
+            }
+          }
+        }
+
+        if (!cancelled) {
+          scheduleReconnect();
+        }
+      } catch (err) {
+        if (cancelled) return;
+        if (err instanceof DOMException && err.name === "AbortError") {
+          return;
+        }
+        scheduleReconnect();
+      }
+    }
+
+    void connectStream();
+
+    const handleResumeSync = () => {
       if (document.visibilityState === "visible") {
         void fetchNotifications(false);
       }
-    }, POLL_INTERVAL_MS);
+    };
+
+    window.addEventListener("focus", handleResumeSync);
+    document.addEventListener("visibilitychange", handleResumeSync);
 
     return () => {
-      active = false;
-      window.clearInterval(intervalId);
+      cancelled = true;
+      if (reconnectTimer !== undefined) {
+        window.clearTimeout(reconnectTimer);
+      }
+      activeController?.abort();
+      window.removeEventListener("focus", handleResumeSync);
+      document.removeEventListener("visibilitychange", handleResumeSync);
     };
-  }, [isAuthenticated, fetchNotifications]);
+  }, [isAuthenticated, applyStreamEvent, fetchNotifications]);
 
   // Close on click outside & Escape key
   useEffect(() => {
@@ -161,7 +347,7 @@ export function NotificationBell() {
     const nextOpen = !open;
     setOpen(nextOpen);
     if (nextOpen) {
-      void fetchNotifications(true);
+      void fetchNotifications(items.length === 0);
     }
   }
 
@@ -293,7 +479,8 @@ export function NotificationBell() {
                 ) : (
                   <CheckCheck className="h-3 w-3 text-[var(--sky-deep)]" />
                 )}
-                <span>Tandai semua dibaca</span>
+                <span className="hidden sm:inline">Tandai semua dibaca</span>
+                <span className="sm:hidden">Baca semua</span>
               </button>
             </div>
           </div>
