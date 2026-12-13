@@ -15,7 +15,7 @@ FROM base AS builder
 COPY --from=deps /app/node_modules ./node_modules
 COPY package.json tsconfig.base.json ./
 COPY apps/api ./apps/api
-RUN bun --cwd apps/api run db:generate
+RUN bun run --cwd apps/api db:generate
 
 FROM base AS runner
 ENV NODE_ENV=production
@@ -25,7 +25,8 @@ COPY --from=builder /app/node_modules ./node_modules
 COPY --from=builder /app/package.json ./package.json
 COPY --from=builder /app/tsconfig.base.json ./tsconfig.base.json
 COPY --from=builder /app/apps/api ./apps/api
+RUN chmod +x /app/apps/api/docker-entrypoint.sh
 
 EXPOSE 4000
 
-CMD ["bun", "run", "--cwd", "apps/api", "start"]
+CMD ["/app/apps/api/docker-entrypoint.sh"]
