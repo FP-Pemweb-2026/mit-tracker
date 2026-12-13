@@ -556,6 +556,7 @@ adminUsersRouter.delete(
         _count: {
           select: {
             ketersediaanDimiliki: true,
+            ketersediaanDiubah: true,
             pertemuanDiajukan: true,
             pertemuanSebagaiMaba: true,
             pertemuanSebagaiWarga: true,
@@ -570,18 +571,110 @@ adminUsersRouter.delete(
       throw new AppError(404, "Akun pengguna tidak ditemukan");
     }
 
+    const counts = existing._count;
     const totalHistory =
-      existing._count.ketersediaanDimiliki +
-      existing._count.pertemuanDiajukan +
-      existing._count.pertemuanSebagaiMaba +
-      existing._count.pertemuanSebagaiWarga +
-      existing._count.ttdDiterima +
-      existing._count.ttdDiberikan;
+      counts.ketersediaanDimiliki +
+      counts.ketersediaanDiubah +
+      counts.pertemuanDiajukan +
+      counts.pertemuanSebagaiMaba +
+      counts.pertemuanSebagaiWarga +
+      counts.ttdDiterima +
+      counts.ttdDiberikan;
 
-    if (totalHistory > 0) {
+    const force = req.query.force === "true" || req.query.force === "1";
+
+    if (totalHistory > 0 && !force) {
+      const rincian = [
+        counts.ketersediaanDimiliki > 0
+          ? `${counts.ketersediaanDimiliki} ketersediaan`
+          : null,
+        counts.ketersediaanDiubah > 0
+          ? `${counts.ketersediaanDiubah} ketersediaan yang pernah diubah`
+          : null,
+        counts.pertemuanDiajukan > 0
+          ? `${counts.pertemuanDiajukan} pengajuan pertemuan`
+          : null,
+        counts.pertemuanSebagaiMaba > 0
+          ? `${counts.pertemuanSebagaiMaba} pertemuan sebagai maba`
+          : null,
+        counts.pertemuanSebagaiWarga > 0
+          ? `${counts.pertemuanSebagaiWarga} pertemuan sebagai warga`
+          : null,
+        counts.ttdDiterima > 0 ? `${counts.ttdDiterima} TTD diterima` : null,
+        counts.ttdDiberikan > 0 ? `${counts.ttdDiberikan} TTD diberikan` : null,
+      ]
+        .filter(Boolean)
+        .join(", ");
+
       throw new AppError(
         409,
-        `Tidak dapat menghapus akun "${existing.nama}" karena sudah memiliki riwayat ketersediaan atau pertemuan MIT`
+        `Akun "${existing.nama}" masih memiliki riwayat MIT (${rincian}). Gunakan hapus paksa untuk menghapus akun beserta seluruh data terkait secara permanen.`
+      );
+    }
+
+    if (force) {
+      const actorId = req.user!.id;
+
+      await prisma.$transaction(async (tx) => {
+        const keterOwned = await tx.ketersediaanMingguan.findMany({
+          where: { ownerWargaId: id },
+          select: { id: true },
+        });
+        const keterOwnedIds = keterOwned.map((k) => k.id);
+
+        const pertemuan = await tx.pertemuanMit.findMany({
+          where: {
+            OR: [
+              { diajukanOlehId: id },
+              { pesertaMaba: { some: { mabaId: id } } },
+              { pesertaWarga: { some: { wargaId: id } } },
+              ...(keterOwnedIds.length > 0
+                ? [{ ketersediaanId: { in: keterOwnedIds } }]
+                : []),
+            ],
+          },
+          select: { id: true },
+        });
+        const pertemuanIds = pertemuan.map((p) => p.id);
+
+        if (pertemuanIds.length > 0) {
+          await tx.ttdPertemuan.deleteMany({
+            where: { pertemuanId: { in: pertemuanIds } },
+          });
+          await tx.pertemuanMit.deleteMany({
+            where: { id: { in: pertemuanIds } },
+          });
+        }
+
+        await tx.ttdPertemuan.deleteMany({
+          where: { OR: [{ mabaId: id }, { wargaId: id }] },
+        });
+        await tx.pertemuanMaba.deleteMany({ where: { mabaId: id } });
+        await tx.pertemuanWarga.deleteMany({ where: { wargaId: id } });
+
+        await tx.ketersediaanWarga.deleteMany({ where: { wargaId: id } });
+        if (keterOwnedIds.length > 0) {
+          await tx.ketersediaanMingguan.deleteMany({
+            where: { id: { in: keterOwnedIds } },
+          });
+        }
+        await tx.ketersediaanMingguan.updateMany({
+          where: { updatedById: id },
+          data: { updatedById: actorId },
+        });
+
+        await tx.kelompokWarga.updateMany({
+          where: { picUserId: id },
+          data: { picUserId: null },
+        });
+
+        await tx.user.delete({ where: { id } });
+      });
+
+      return sendSuccess(
+        res,
+        { id, force: true },
+        "Akun pengguna beserta data terkait berhasil dihapus"
       );
     }
 
