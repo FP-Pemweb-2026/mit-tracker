@@ -27,29 +27,29 @@ function getSlotStatusConfig(status: MabaSlotStatus): StatusBadgeConfig {
     case "AVAILABLE":
       return {
         label: "Tersedia",
-        buttonLabel: "Lihat Detail",
+        buttonLabel: "Ajukan MIT",
         bg: "var(--sky-pale)",
         color: "var(--sky-deep)",
       };
     case "ALREADY_REQUESTED":
       return {
         label: "Sudah Diajukan",
-        buttonLabel: "Menunggu ACC Warga",
+        buttonLabel: "Sudah Diajukan",
         bg: "var(--pending-soft)",
         color: "var(--pending-text)",
       };
     case "ALREADY_MET":
       return {
-        label: "Sudah Bertemu ✓",
-        buttonLabel: "Sudah Bertemu ✓",
+        label: "Sudah Pernah Ditemui ✓",
+        buttonLabel: "Sudah Pernah Ditemui ✓",
         bg: "var(--done-soft)",
         color: "var(--done)",
       };
     case "FULL":
     default:
       return {
-        label: "Kuota Penuh",
-        buttonLabel: "Kuota Penuh",
+        label: "Penuh",
+        buttonLabel: "Penuh",
         bg: "var(--pill-bg)",
         color: "var(--text-secondary)",
       };
