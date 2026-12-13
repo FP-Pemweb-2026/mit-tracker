@@ -1,10 +1,5 @@
-import { RolePlaceholder } from "@/components/auth/role-placeholder";
+import { AdminMonitoringWargaManager } from "@/components/admin/admin-monitoring-warga-manager";
 
 export default function AdminDashboardPage() {
-  return (
-    <RolePlaceholder
-      title="Dashboard Admin"
-      description="Panel pengelolaan periode, kelompok warga, akun, dan laporan MIT."
-    />
-  );
+  return <AdminMonitoringWargaManager />;
 }
