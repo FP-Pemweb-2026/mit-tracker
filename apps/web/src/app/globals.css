@@ -108,6 +108,7 @@
   --done: #3b8c75;
   --done-soft: #e7f5f0;
   --pending: #dda94b;
+  --pending-text: #8a6114;
   --pending-soft: #fbf4e4;
   --alert: #d85b52;
   --alert-soft: #fdeeec;
@@ -225,6 +226,7 @@
   --done: #55c9a8;
   --done-soft: rgba(85, 201, 168, 0.15);
   --pending: #ecc064;
+  --pending-text: #ecc064;
   --pending-soft: rgba(236, 192, 100, 0.15);
   --alert: #eb7268;
   --alert-soft: rgba(235, 114, 104, 0.16);
