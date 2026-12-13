@@ -11,6 +11,7 @@ import {
   Sun,
   X,
 } from "lucide-react";
+import { MitLogo } from "@/components/brand/mit-logo";
 import { NotificationBell } from "@/components/layout/notification-bell";
 import { TypingTrackerBadge } from "@/components/layout/typing-tracker-badge";
 import {
@@ -216,6 +217,7 @@ export function DashboardShell({
           </button>
 
           <Link href={homeHref} className="flex shrink-0 items-center gap-2">
+            <MitLogo variant="glass" size={30} />
             <span className="text-xl font-bold leading-none tracking-tight text-white">
               MIT
             </span>
@@ -264,13 +266,16 @@ export function DashboardShell({
             style={{ background: "var(--sidebar-hdr)", borderColor: "var(--border-soft)" }}
             className="flex items-center justify-between border-b px-4 py-3"
           >
-            <div>
-              <SheetTitle className="text-[var(--text-primary)]">
-                MENU · {role}
-              </SheetTitle>
-              <SheetDescription className="sr-only">
-                Menu navigasi utama MIT Tracker
-              </SheetDescription>
+            <div className="flex items-center gap-2.5">
+              <MitLogo size={24} />
+              <div>
+                <SheetTitle className="text-[var(--text-primary)]">
+                  MENU · {role}
+                </SheetTitle>
+                <SheetDescription className="sr-only">
+                  Menu navigasi utama MIT Tracker
+                </SheetDescription>
+              </div>
             </div>
             <SheetClose aria-label="Tutup menu navigasi">
               <X className="h-4 w-4" />
@@ -303,8 +308,9 @@ export function DashboardShell({
                 style={{ background: "var(--sidebar-hdr)", borderColor: "var(--border-soft)" }}
                 className="flex items-center justify-between border-b px-4 py-3"
               >
-                <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                  MENU · {role}
+                <span className="flex items-center gap-2 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                  <MitLogo size={20} />
+                  <span>MENU · {role}</span>
                 </span>
                 <span
                   style={{

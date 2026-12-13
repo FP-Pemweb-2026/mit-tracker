@@ -22,7 +22,11 @@ const youngSerif = Young_Serif({
 });
 
 export const metadata: Metadata = {
-  title: "MIT Tracker",
+  applicationName: "MIT Tracker",
+  title: {
+    default: "MIT Tracker",
+    template: "%s · MIT Tracker",
+  },
   description: "Sistem pelacakan dan penjadwalan Mentoring IT (MIT)",
 };
 
