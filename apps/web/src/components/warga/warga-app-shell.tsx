@@ -50,8 +50,8 @@ const WARGA_NAV_ITEMS = [
   {
     key: "jadwal" as const,
     code: "02",
-    label: "Jadwal Saya",
-    tabTitle: "JADWAL SAYA",
+    label: "Ketersediaan Saya",
+    tabTitle: "KETERSEDIAAN SAYA",
     href: "/warga/jadwal",
     icon: CalendarDays,
   },

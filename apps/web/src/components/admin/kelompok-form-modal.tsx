@@ -5,7 +5,6 @@ import { AlertTriangle, Loader2, Save } from "lucide-react";
 import { ModalDialog, ModalDialogContent } from "@/components/ui/dialog";
 import {
   validateKelompokForm,
-  validateTargetKomposisi,
   type KelompokFormErrors,
   type KelompokFormValues,
 } from "@/lib/admin-kelompok-validation";
@@ -36,14 +35,18 @@ function buildInitialValues(
     return {
       namaKelompok: editingItem.namaKelompok,
       deskripsi: editingItem.deskripsi ?? "",
-      targetMinKomposisi: String(editingItem.targetMinKomposisi),
+      picUserId: editingItem.picUserId ? String(editingItem.picUserId) : "",
+      kontakPic: editingItem.kontakPic ?? "",
+      rules: editingItem.rules ?? "",
     };
   }
 
   return {
     namaKelompok: "",
     deskripsi: "",
-    targetMinKomposisi: "4",
+    picUserId: "",
+    kontakPic: "",
+    rules: "",
   };
 }
 
@@ -58,25 +61,18 @@ export function KelompokFormModal({
   const [values, setValues] = useState<KelompokFormValues>(() =>
     buildInitialValues(mode, editingItem),
   );
-  const [touchedTarget, setTouchedTarget] = useState(false);
   const [fieldErrors, setFieldErrors] = useState<KelompokFormErrors>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isConflict, setIsConflict] = useState(false);
   const [submitting, setSubmitting] = useState(false);
 
-  const liveTargetError = touchedTarget
-    ? validateTargetKomposisi(values.targetMinKomposisi)
-    : undefined;
-  const displayedTargetError = fieldErrors.targetMinKomposisi ?? liveTargetError;
+  const memberOptions = editingItem?.anggota ?? [];
 
   function updateField<K extends keyof KelompokFormValues>(
     field: K,
     nextValue: KelompokFormValues[K],
   ) {
     setValues((prev) => ({ ...prev, [field]: nextValue }));
-    if (field === "targetMinKomposisi") {
-      setTouchedTarget(true);
-    }
     setFieldErrors((prev) => {
       if (!prev[field]) return prev;
       const copy = { ...prev };
@@ -89,7 +85,6 @@ export function KelompokFormModal({
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
-    setTouchedTarget(true);
 
     const errors = validateKelompokForm(values);
     if (Object.keys(errors).length > 0) {
@@ -103,10 +98,17 @@ export function KelompokFormModal({
     setIsConflict(false);
 
     const deskripsiTrimmed = values.deskripsi.trim();
+    const kontakTrimmed = values.kontakPic.trim();
+    const rulesTrimmed = values.rules.trim();
+    const parsedPicId =
+      values.picUserId.trim() !== "" ? Number(values.picUserId) : null;
+
     const payload: CreateAdminKelompokPayload = {
       namaKelompok: values.namaKelompok.trim(),
-      deskripsi: deskripsiTrimmed ? deskripsiTrimmed : null,
-      targetMinKomposisi: Number(values.targetMinKomposisi.trim()),
+      deskripsi: deskripsiTrimmed || null,
+      picUserId: parsedPicId,
+      kontakPic: kontakTrimmed || null,
+      rules: rulesTrimmed || null,
     };
 
     try {
@@ -122,12 +124,8 @@ export function KelompokFormModal({
         if (error.errors.length > 0) {
           const mapped: KelompokFormErrors = {};
           for (const item of error.errors) {
-            if (
-              item.field === "namaKelompok" ||
-              item.field === "deskripsi" ||
-              item.field === "targetMinKomposisi"
-            ) {
-              mapped[item.field] = item.message;
+            if (item.field in values) {
+              mapped[item.field as keyof KelompokFormValues] = item.message;
             }
           }
           setFieldErrors(mapped);
@@ -154,8 +152,8 @@ export function KelompokFormModal({
             ? "TAMBAH KELOMPOK WARGA"
             : `EDIT KELOMPOK · ${editingItem?.namaKelompok ?? ""}`
         }
-        description="Atur nama kelompok, deskripsi, dan target minimal komposisi."
-        className="max-w-[500px]"
+        description="Kelompok warga lintas angkatan beserta PIC, kontak PIC, dan rules kelompok."
+        className="max-w-[540px]"
         bodyClassName="space-y-4"
       >
         <form onSubmit={handleSubmit} noValidate className="space-y-4">
@@ -193,7 +191,7 @@ export function KelompokFormModal({
               id="admin-kelompok-nama"
               type="text"
               maxLength={100}
-              placeholder="Mis. Kelompok A / IT23"
+              placeholder="Mis. Kelompok 1 / Kelompok A"
               value={values.namaKelompok}
               onChange={(e) => updateField("namaKelompok", e.target.value)}
               style={
@@ -205,57 +203,88 @@ export function KelompokFormModal({
               required
             />
             {fieldErrors.namaKelompok && (
-              <p
-                style={{ color: "var(--alert)" }}
-                className="text-xs font-medium"
-              >
+              <p style={{ color: "var(--alert)" }} className="text-xs font-medium">
                 {fieldErrors.namaKelompok}
               </p>
             )}
           </div>
 
-          {/* Target Minimal Komposisi */}
+          {/* PIC & Kontak PIC */}
+          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-kelompok-pic"
+                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+              >
+                PIC Kelompok{" "}
+                <span className="font-normal text-[var(--text-muted)]">
+                  (Opsional)
+                </span>
+              </label>
+              <select
+                id="admin-kelompok-pic"
+                value={values.picUserId}
+                onChange={(e) => updateField("picUserId", e.target.value)}
+                disabled={mode === "create" || memberOptions.length === 0}
+                className="mit-input h-10 w-full px-3 text-sm disabled:opacity-60"
+              >
+                <option value="">
+                  {mode === "create"
+                    ? "Atur warga setelah dibuat"
+                    : memberOptions.length === 0
+                      ? "Belum ada anggota"
+                      : "Pilih PIC kelompok"}
+                </option>
+                {memberOptions.map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.nama} {m.angkatan ? `(${m.angkatan})` : ""}
+                  </option>
+                ))}
+              </select>
+            </div>
+
+            <div className="space-y-1.5">
+              <label
+                htmlFor="admin-kelompok-kontak"
+                className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
+              >
+                Kontak PIC{" "}
+                <span className="font-normal text-[var(--text-muted)]">
+                  (Opsional)
+                </span>
+              </label>
+              <input
+                id="admin-kelompok-kontak"
+                type="text"
+                maxLength={120}
+                placeholder="Mis. wa.me/628123456789 (Andi)"
+                value={values.kontakPic}
+                onChange={(e) => updateField("kontakPic", e.target.value)}
+                className="mit-input h-10 w-full px-3 text-sm"
+              />
+            </div>
+          </div>
+
+          {/* Rules Kelompok */}
           <div className="space-y-1.5">
             <label
-              htmlFor="admin-kelompok-target"
+              htmlFor="admin-kelompok-rules"
               className="block font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
             >
-              Target Minimal Komposisi{" "}
-              <span style={{ color: "var(--alert)" }}>*</span>
+              Rules Khusus Kelompok{" "}
+              <span className="font-normal text-[var(--text-muted)]">
+                (Opsional)
+              </span>
             </label>
-            <input
-              id="admin-kelompok-target"
-              type="number"
-              inputMode="numeric"
-              min={0}
-              step={1}
-              placeholder="0"
-              value={values.targetMinKomposisi}
-              onChange={(e) =>
-                updateField("targetMinKomposisi", e.target.value)
-              }
-              onBlur={() => setTouchedTarget(true)}
-              style={
-                displayedTargetError
-                  ? { borderColor: "var(--alert)" }
-                  : undefined
-              }
-              className="mit-input h-10 w-full px-3 text-sm font-semibold tabular-nums"
-              required
+            <textarea
+              id="admin-kelompok-rules"
+              rows={3}
+              maxLength={3000}
+              placeholder="Mis. 1. Weekdays setelah kuliah selesai&#10;2. Tidak merokok/ngevape&#10;3. Siapkan topik obrolan"
+              value={values.rules}
+              onChange={(e) => updateField("rules", e.target.value)}
+              className="mit-input w-full px-3 py-2 text-sm"
             />
-            <p className="text-[11px] text-[var(--text-muted)]">
-              Jumlah minimal warga dari kelompok ini yang harus ditemui Maba
-              (bilangan bulat minimal 0, tidak boleh negatif atau kosong).
-            </p>
-            {displayedTargetError && (
-              <p
-                role="alert"
-                style={{ color: "var(--alert)" }}
-                className="text-xs font-medium"
-              >
-                {displayedTargetError}
-              </p>
-            )}
           </div>
 
           {/* Deskripsi */}
@@ -271,26 +300,13 @@ export function KelompokFormModal({
             </label>
             <textarea
               id="admin-kelompok-deskripsi"
-              rows={3}
+              rows={2}
               maxLength={500}
-              placeholder="Mis. Kelompok Warga Angkatan 2023"
+              placeholder="Mis. Kelompok warga lintas angkatan"
               value={values.deskripsi}
               onChange={(e) => updateField("deskripsi", e.target.value)}
-              style={
-                fieldErrors.deskripsi
-                  ? { borderColor: "var(--alert)" }
-                  : undefined
-              }
               className="mit-input w-full px-3 py-2 text-sm"
             />
-            {fieldErrors.deskripsi && (
-              <p
-                style={{ color: "var(--alert)" }}
-                className="text-xs font-medium"
-              >
-                {fieldErrors.deskripsi}
-              </p>
-            )}
           </div>
 
           {/* Footer Buttons */}
@@ -308,7 +324,7 @@ export function KelompokFormModal({
             </button>
             <button
               type="submit"
-              disabled={submitting || Boolean(displayedTargetError)}
+              disabled={submitting}
               className="inline-flex cursor-pointer items-center gap-1.5 rounded-[11px] bg-gradient-to-r from-[#4B6982] to-[#73B0D0] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-[0_8px_18px_-6px_rgba(74,141,179,0.5)] transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-50"
             >
               {submitting ? (

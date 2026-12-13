@@ -27,7 +27,7 @@ interface ActiveTodoActionTarget {
 }
 
 export default function WargaDashboardPage() {
-  const { user } = useAuth();
+  const { user, refreshSession } = useAuth();
   const { showToast } = useToast();
 
   const [refreshKey, setRefreshKey] = useState(0);
@@ -50,13 +50,27 @@ export default function WargaDashboardPage() {
 
   const handleConfirmComplete = useCallback(
     async (id: number, payload: CompleteTodoPayload) => {
-      await wargaTodoActionsApi.complete(id, payload);
-      showToast("Pertemuan ditandai Selesai / TTD Sah.", "success");
+      const res = await wargaTodoActionsApi.complete(id, payload);
+      if (res.savedTtdUrl && res.savedTtdUrl !== user?.savedTtdUrl) {
+        await refreshSession();
+      }
+      showToast(
+        res.signedCount > 0
+          ? `${res.signedCount} Maba diberi TTD sah & pertemuan diselesaikan.`
+          : "Pertemuan ditandai Selesai / TTD Sah.",
+        "success",
+      );
       if (completingTarget) {
         await refetchTodoAndPermintaan(completingTarget);
       }
     },
-    [completingTarget, refetchTodoAndPermintaan, showToast],
+    [
+      completingTarget,
+      refreshSession,
+      refetchTodoAndPermintaan,
+      showToast,
+      user?.savedTtdUrl,
+    ],
   );
 
   const handleConfirmCancel = useCallback(

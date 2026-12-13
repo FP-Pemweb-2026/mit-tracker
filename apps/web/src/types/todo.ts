@@ -1,49 +1,84 @@
-export interface TodoKelompok {
+export interface TodoKelompokBrief {
   id: number;
   namaKelompok: string;
+  kontakPic?: string | null;
+  rules?: string | null;
+  pic?: {
+    id: number;
+    nama: string;
+    nimNrp: string;
+    noKontak: string | null;
+  } | null;
 }
 
-export interface TodoWarga {
+export interface TodoPesertaWarga {
+  id: number;
+  nama: string;
+  nimNrp: string;
+  angkatan: number | null;
+  noKontak: string | null;
+  kelompok: { id: number; namaKelompok: string } | null;
+  isFromKelompok: boolean;
+  mingguLoad?: number;
+}
+
+export interface TodoPesertaMaba {
   id: number;
   nama: string;
   nimNrp: string;
   noKontak: string | null;
-  kelompok: TodoKelompok | null;
+  isPengaju: boolean;
 }
 
-export interface TodoMaba {
+export interface TodoTtdItem {
   id: number;
-  nama: string;
-  nimNrp: string;
-  noKontak: string | null;
-}
-
-export interface TodoJadwal {
-  id: number;
-  tanggal: string;
-  jamMulai: string;
-  jamSelesai: string;
+  mabaId: number;
+  wargaId: number;
+  ttdDigitalUrl: string | null;
+  signedAt: string;
 }
 
 export interface TodoMinggu {
   id: number;
   nomorMinggu: number;
+  tanggalMulai?: string;
+  tanggalSelesai?: string;
 }
 
 export interface TodoItem {
   id: number;
-  jadwalId: number;
+  ketersediaanId: number;
   mingguId: number;
-  status: "APPROVED";
+  diajukanOlehId: number;
+  tanggalUsulan: string;
+  jamMulaiUsulan: string;
+  jamSelesaiUsulan: string;
+  lokasiUsulan: string | null;
+  catatanMaba: string | null;
+  status: "APPROVED" | "COMPLETED" | "PENDING" | "REJECTED" | "CANCELLED";
+  alasanTolakAtauBatal: string | null;
   waktuPertemuanFinal: string | null;
   lokasiFinal: string | null;
   gmapsUrlFinal: string | null;
   catatanWarga: string | null;
-  catatanMaba: string | null;
   approvedAt: string | null;
+  completedAt: string | null;
+  createdAt: string;
+  updatedAt: string;
   isOverdue: boolean;
-  warga: TodoWarga;
-  maba: TodoMaba;
-  jadwal: TodoJadwal;
   minggu: TodoMinggu;
+  kelompok: TodoKelompokBrief | null;
+  ketersediaanInfo: {
+    id: number;
+    catatanKetersediaan: string | null;
+    lokasiDefault: string | null;
+    gmapsUrlDefault: string | null;
+  } | null;
+  pesertaMaba: TodoPesertaMaba[];
+  pesertaWarga: TodoPesertaWarga[];
+  ttdList: TodoTtdItem[];
+  signedMabaIds?: number[];
+  pendingMabaIds?: number[];
+  signedWargaIds?: number[];
+  pendingWargaIds?: number[];
 }

@@ -1,7 +1,16 @@
 import { apiClient } from "@/lib/api-client";
 
 export interface CompleteTodoPayload {
-  ttdDigitalUrl?: string;
+  mabaIds?: number[];
+  useSavedSignature?: boolean;
+  ttdDigitalUrl?: string | null;
+  saveAsDefault?: boolean;
+}
+
+export interface CompleteTodoResponse {
+  id: number;
+  signedCount: number;
+  savedTtdUrl: string | null;
 }
 
 export interface CancelTodoPayload {
@@ -9,8 +18,11 @@ export interface CancelTodoPayload {
 }
 
 export const wargaTodoActionsApi = {
-  complete(id: number, payload: CompleteTodoPayload = {}): Promise<unknown> {
-    return apiClient.patch<unknown>(
+  complete(
+    id: number,
+    payload: CompleteTodoPayload = {},
+  ): Promise<CompleteTodoResponse> {
+    return apiClient.patch<CompleteTodoResponse>(
       `/warga/permintaan/${id}/complete`,
       payload,
     );

@@ -1,4 +1,4 @@
-export type WargaStatusMinggu = "OPEN" | "FULL" | "NOT_OPENED";
+export type WargaStatusMinggu = "OPEN" | "NOT_AVAILABLE" | "NOT_OPENED";
 
 export interface MonitoringMingguInfo {
   id: number;
@@ -9,29 +9,36 @@ export interface MonitoringMingguInfo {
   isActive: boolean;
 }
 
+export interface KelompokFilterOption {
+  id: number;
+  namaKelompok: string;
+}
+
 export interface MonitoringWargaSummary {
   totalWarga: number;
   sudahBuka: number;
+  tidakAvail: number;
   belumBuka: number;
   totalSelesai: number;
-}
-
-export interface MonitoringWargaKelompokRef {
-  id: number;
-  namaKelompok: string;
+  warnMaxMabaPerWargaMinggu: number;
 }
 
 export interface MonitoringWargaItem {
   wargaId: number;
   nama: string;
   nimNrp: string;
+  angkatan: number | null;
   noKontak: string | null;
-  kelompok: MonitoringWargaKelompokRef | null;
+  kelompok: {
+    id: number;
+    namaKelompok: string;
+  } | null;
   statusMinggu: WargaStatusMinggu;
-  totalSlot: number;
   requestMasuk: number;
   totalAcc: number;
   totalSelesai: number;
+  warnMaxMabaPerWargaMinggu: number;
+  exceedsWeeklyWarning: boolean;
 }
 
 export interface MonitoringWargaResponse {
@@ -40,14 +47,10 @@ export interface MonitoringWargaResponse {
   items: MonitoringWargaItem[];
 }
 
-export interface MonitoringWargaFilterParams {
+export interface MonitoringWargaFilters {
   mingguId?: number;
   kelompokId?: number;
-  status?: WargaStatusMinggu;
+  angkatan?: number;
+  status?: WargaStatusMinggu | "";
   search?: string;
-}
-
-export interface KelompokFilterOption {
-  id: number;
-  namaKelompok: string;
 }

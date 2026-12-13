@@ -1,21 +1,37 @@
+export interface AdminKelompokMemberBrief {
+  id: number;
+  nimNrp: string;
+  nama: string;
+  angkatan: number | null;
+  noKontak: string | null;
+}
+
 export interface AdminKelompokItem {
   id: number;
   namaKelompok: string;
   deskripsi: string | null;
-  targetMinKomposisi: number;
+  picUserId: number | null;
+  kontakPic: string | null;
+  rules: string | null;
+  pic: AdminKelompokMemberBrief | null;
+  anggota: AdminKelompokMemberBrief[];
   jumlahWarga: number;
 }
 
 export interface CreateAdminKelompokPayload {
   namaKelompok: string;
   deskripsi?: string | null;
-  targetMinKomposisi: number;
+  picUserId?: number | null;
+  kontakPic?: string | null;
+  rules?: string | null;
 }
 
 export interface UpdateAdminKelompokPayload {
   namaKelompok?: string;
   deskripsi?: string | null;
-  targetMinKomposisi?: number;
+  picUserId?: number | null;
+  kontakPic?: string | null;
+  rules?: string | null;
 }
 
 export interface AdminWargaMemberOption {
@@ -24,6 +40,7 @@ export interface AdminWargaMemberOption {
   nama: string;
   email: string;
   role: "WARGA" | "ADMIN" | "MABA";
+  angkatan: number | null;
   kelompokId: number | null;
   noKontak: string | null;
   kelompok?: {
@@ -41,6 +58,7 @@ export interface SetKelompokMembersResult {
     nimNrp: string;
     nama: string;
     email: string;
+    angkatan: number | null;
     noKontak: string | null;
   }>;
 }

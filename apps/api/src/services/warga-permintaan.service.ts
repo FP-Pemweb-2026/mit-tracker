@@ -1,13 +1,13 @@
-import {
-  JadwalStatus,
-  NotifikasiTipe,
-  PermintaanStatus,
-  Role,
-  type Prisma,
-} from "@prisma/client";
+import { NotifikasiTipe, PermintaanStatus, Role } from "@prisma/client";
+import { getAturanMitConfig } from "../lib/angkatan";
 import { AppError } from "../lib/http";
 import { prisma } from "../lib/prisma";
-import { formatIsoDate } from "../routes/minggu.routes";
+import { assertValidSignatureDataUrl } from "../lib/signature";
+import {
+  pertemuanFullInclude,
+  serializePertemuan,
+  type PertemuanWithRelations,
+} from "./maba-permintaan.service";
 import { createNotificationSafe } from "./notifications.service";
 
 export interface ListWargaPermintaanFilters {
@@ -20,6 +20,7 @@ export interface ApproveWargaPermintaanInput {
   lokasiFinal: string;
   gmapsUrlFinal?: string | null;
   catatanWarga?: string | null;
+  wargaIds?: number[];
 }
 
 export interface RejectWargaPermintaanInput {
@@ -27,546 +28,608 @@ export interface RejectWargaPermintaanInput {
 }
 
 export interface CompleteWargaPermintaanInput {
+  mabaIds?: number[];
+  useSavedSignature?: boolean;
   ttdDigitalUrl?: string | null;
+  saveAsDefault?: boolean;
+  wargaIdOverride?: number;
 }
 
 export interface CancelWargaPermintaanInput {
   alasan: string;
 }
 
-const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
-const MAX_SIGNATURE_BYTES = 500 * 1024;
-const BASE64_RE = /^[A-Za-z0-9+/]*={0,2}$/;
+async function assertWargaCanManagePertemuan(
+  userId: number,
+  pertemuan: PertemuanWithRelations
+): Promise<void> {
+  if (pertemuan.pesertaWarga.some((pw) => pw.wargaId === userId)) return;
+  if (pertemuan.ketersediaan.ownerWargaId === userId) return;
 
-function assertValidSignatureDataUrl(raw: string | null | undefined): string | null {
-  if (raw === undefined || raw === null) return null;
-  const trimmed = raw.trim();
-  if (trimmed === "") return null;
-
-  if (!trimmed.startsWith(PNG_DATA_URL_PREFIX)) {
-    throw new AppError(422, "Format ttdDigitalUrl tidak valid", [
-      {
-        field: "ttdDigitalUrl",
-        message: "ttdDigitalUrl wajib diawali dengan data:image/png;base64,",
-      },
-    ]);
+  if (pertemuan.ketersediaan.kelompokId !== null) {
+    const user = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { kelompokId: true },
+    });
+    if (user?.kelompokId === pertemuan.ketersediaan.kelompokId) {
+      return;
+    }
   }
 
-  const base64Body = trimmed.slice(PNG_DATA_URL_PREFIX.length);
-  if (base64Body.length === 0 || base64Body.length % 4 !== 0 || !BASE64_RE.test(base64Body)) {
-    throw new AppError(422, "Payload base64 ttdDigitalUrl tidak valid", [
-      { field: "ttdDigitalUrl", message: "Isi base64 tanda tangan tidak valid" },
-    ]);
-  }
-
-  const decodedBytes = Buffer.byteLength(base64Body, "base64");
-  if (decodedBytes > MAX_SIGNATURE_BYTES) {
-    throw new AppError(422, "Ukuran ttdDigitalUrl melebihi batas maksimal 500KB", [
-      {
-        field: "ttdDigitalUrl",
-        message: "Ukuran tanda tangan digital maksimal 500KB",
-      },
-    ]);
-  }
-
-  return trimmed;
+  throw new AppError(
+    403,
+    "Anda tidak memiliki izin untuk mengelola permintaan MIT milik warga/kelompok lain"
+  );
 }
 
-function getSlotStartDateTime(tanggal: Date, jamMulai: string): Date {
-  const isoDate = formatIsoDate(tanggal);
-  const [year, month, day] = isoDate.split("-").map(Number);
-  const [hour, minute] = jamMulai.split(":").map(Number);
-  return new Date(year!, month! - 1, day!, hour!, minute!, 0, 0);
-}
+/**
+ * Counts how many distinct maba each warga has already signed (TtdPertemuan)
+ * or is scheduled to meet (APPROVED PertemuanMit) during the given week.
+ */
+async function getWargaWeeklyLoadMap(
+  wargaIds: number[],
+  mingguId: number,
+  excludePertemuanId?: number
+): Promise<Map<number, number>> {
+  if (wargaIds.length === 0) return new Map();
 
-export const wargaPermintaanInclude = {
-  warga: {
-    select: {
-      id: true,
-      nama: true,
-    },
-  },
-  maba: {
-    select: {
-      id: true,
-      nama: true,
-      nimNrp: true,
-      noKontak: true,
-    },
-  },
-  jadwal: {
-    select: {
-      id: true,
-      tanggal: true,
-      jamMulai: true,
-      jamSelesai: true,
-      kuotaMaks: true,
-      lokasiDefault: true,
-      gmapsUrlDefault: true,
-      catatanSlot: true,
-      status: true,
-    },
-  },
-  minggu: {
-    select: {
-      id: true,
-      nomorMinggu: true,
-    },
-  },
-} satisfies Prisma.PermintaanMitInclude;
+  const [ttdRows, approvedRows] = await Promise.all([
+    prisma.ttdPertemuan.findMany({
+      where: { mingguId, wargaId: { in: wargaIds } },
+      select: { wargaId: true, mabaId: true },
+    }),
+    prisma.pertemuanMit.findMany({
+      where: {
+        mingguId,
+        status: PermintaanStatus.APPROVED,
+        ...(excludePertemuanId !== undefined
+          ? { id: { not: excludePertemuanId } }
+          : {}),
+        pesertaWarga: { some: { wargaId: { in: wargaIds } } },
+      },
+      select: {
+        pesertaWarga: { select: { wargaId: true } },
+        pesertaMaba: { select: { mabaId: true } },
+      },
+    }),
+  ]);
 
-type WargaPermintaanWithRelations = Prisma.PermintaanMitGetPayload<{
-  include: typeof wargaPermintaanInclude;
-}>;
-
-export function serializeWargaPermintaan(item: WargaPermintaanWithRelations) {
-  return {
-    id: item.id,
-    jadwalId: item.jadwalId,
-    mabaId: item.mabaId,
-    wargaId: item.wargaId,
-    mingguId: item.mingguId,
-    status: item.status,
-    catatanMaba: item.catatanMaba,
-    alasanTolakAtauBatal: item.alasanTolakAtauBatal,
-    waktuPertemuanFinal: item.waktuPertemuanFinal,
-    lokasiFinal: item.lokasiFinal,
-    gmapsUrlFinal: item.gmapsUrlFinal,
-    catatanWarga: item.catatanWarga,
-    ttdDigitalUrl: item.ttdDigitalUrl,
-    approvedAt: item.approvedAt,
-    completedAt: item.completedAt,
-    createdAt: item.createdAt,
-    updatedAt: item.updatedAt,
-    maba: item.maba,
-    jadwal: {
-      ...item.jadwal,
-      tanggal: formatIsoDate(item.jadwal.tanggal),
-    },
-    minggu: item.minggu,
+  const byWarga = new Map<number, Set<number>>();
+  const ensureSet = (wId: number) => {
+    let s = byWarga.get(wId);
+    if (!s) {
+      s = new Set<number>();
+      byWarga.set(wId, s);
+    }
+    return s;
   };
-}
 
-function parseIsoDateTime(value: string, fieldName: string): Date {
-  const parsed = new Date(value);
-  if (Number.isNaN(parsed.getTime())) {
-    throw new AppError(422, `Format ${fieldName} tidak valid`, [
-      { field: fieldName, message: `${fieldName} harus berupa tanggal/waktu ISO yang valid` },
-    ]);
+  for (const t of ttdRows) {
+    ensureSet(t.wargaId).add(t.mabaId);
   }
-  return parsed;
-}
-
-function assertValidHttpsUrl(urlStr: string | null | undefined, fieldName: string): string | null {
-  if (urlStr === undefined || urlStr === null) return null;
-  const trimmed = urlStr.trim();
-  if (trimmed === "") return null;
-
-  let parsed: URL;
-  try {
-    parsed = new URL(trimmed);
-  } catch {
-    throw new AppError(422, `URL ${fieldName} tidak valid`, [
-      { field: fieldName, message: "URL harus valid dan diawali https://" },
-    ]);
+  for (const row of approvedRows) {
+    for (const pw of row.pesertaWarga) {
+      if (!wargaIds.includes(pw.wargaId)) continue;
+      const set = ensureSet(pw.wargaId);
+      for (const pm of row.pesertaMaba) {
+        set.add(pm.mabaId);
+      }
+    }
   }
 
-  if (parsed.protocol !== "https:") {
-    throw new AppError(422, `URL ${fieldName} harus menggunakan protokol https://`, [
-      { field: fieldName, message: "URL wajib berawalan https://" },
-    ]);
+  const result = new Map<number, number>();
+  for (const wId of wargaIds) {
+    result.set(wId, byWarga.get(wId)?.size ?? 0);
   }
-
-  return trimmed;
-}
-
-export function extractUtcDateOnly(date: Date): Date {
-  return new Date(`${date.toISOString().slice(0, 10)}T00:00:00.000Z`);
+  return result;
 }
 
 export async function listWargaPermintaan(
-  wargaId: number,
+  userId: number,
   filters: ListWargaPermintaanFilters
 ) {
-  const rows = await prisma.permintaanMit.findMany({
+  const user = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { id: true, kelompokId: true },
+  });
+
+  if (!user) {
+    throw new AppError(404, "Akun warga tidak ditemukan");
+  }
+
+  const rows = await prisma.pertemuanMit.findMany({
     where: {
-      wargaId,
-      ...(filters.status !== undefined ? { status: filters.status } : {}),
+      OR: [
+        { pesertaWarga: { some: { wargaId: userId } } },
+        ...(user.kelompokId !== null
+          ? [{ ketersediaan: { kelompokId: user.kelompokId } }]
+          : [{ ketersediaan: { ownerWargaId: userId } }]),
+      ],
+      ...(filters.status ? { status: filters.status } : {}),
       ...(filters.mingguId !== undefined ? { mingguId: filters.mingguId } : {}),
     },
-    include: wargaPermintaanInclude,
+    include: pertemuanFullInclude,
     orderBy: [{ createdAt: "desc" }, { id: "desc" }],
   });
 
-  return rows.map(serializeWargaPermintaan);
+  // Annotate weekly load & group members for ACC modal flexibility
+  const [aturan, groupMembers] = await Promise.all([
+    getAturanMitConfig(),
+    user.kelompokId !== null
+      ? prisma.user.findMany({
+          where: { kelompokId: user.kelompokId, role: Role.WARGA },
+          orderBy: [{ angkatan: "asc" }, { nama: "asc" }],
+          select: {
+            id: true,
+            nama: true,
+            nimNrp: true,
+            angkatan: true,
+            noKontak: true,
+          },
+        })
+      : Promise.resolve([]),
+  ]);
+
+  const weekIds = Array.from(new Set(rows.map((r) => r.mingguId)));
+  const allWargaIds = Array.from(
+    new Set([
+      ...rows.flatMap((r) => r.pesertaWarga.map((pw) => pw.wargaId)),
+      ...groupMembers.map((m) => m.id),
+    ])
+  );
+
+  const loadByWeek = new Map<number, Map<number, number>>();
+  await Promise.all(
+    weekIds.map(async (wId) => {
+      loadByWeek.set(wId, await getWargaWeeklyLoadMap(allWargaIds, wId));
+    })
+  );
+
+  return rows.map((row) => {
+    const serialized = serializePertemuan(row);
+    const weekMap = loadByWeek.get(row.mingguId);
+    const pesertaWithLoad = serialized.pesertaWarga.map((pw) => ({
+      ...pw,
+      mingguLoad: weekMap?.get(pw.id) ?? 0,
+    }));
+
+    return {
+      ...serialized,
+      pesertaWarga: pesertaWithLoad,
+      aturanWarning: {
+        maxMabaPerWargaMinggu: aturan.warnMaxMabaPerWargaMinggu,
+        maxJamSelesai: aturan.warnJamSelesaiMaks,
+      },
+    };
+  });
 }
 
 export async function approveWargaPermintaan(
-  wargaId: number,
-  permintaanId: number,
+  userId: number,
+  pertemuanId: number,
   input: ApproveWargaPermintaanInput
 ) {
-  const waktuFinal = parseIsoDateTime(input.waktuPertemuanFinal, "waktuPertemuanFinal");
-  const lokasiFinal = input.lokasiFinal.trim();
-  if (!lokasiFinal) {
-    throw new AppError(422, "Lokasi pertemuan final wajib diisi", [
-      { field: "lokasiFinal", message: "lokasiFinal tidak boleh kosong" },
+  const waktuFinal = new Date(input.waktuPertemuanFinal);
+  if (Number.isNaN(waktuFinal.getTime())) {
+    throw new AppError(422, "Format waktuPertemuanFinal tidak valid", [
+      { field: "waktuPertemuanFinal", message: "Gunakan format ISO-8601 yang valid" },
     ]);
   }
-  const gmapsUrlFinal = assertValidHttpsUrl(input.gmapsUrlFinal, "gmapsUrlFinal");
+
+  let gmapsUrlFinal: string | null = null;
+  if (input.gmapsUrlFinal !== undefined && input.gmapsUrlFinal !== null) {
+    const trimmed = input.gmapsUrlFinal.trim();
+    if (trimmed !== "") {
+      try {
+        const parsed = new URL(trimmed);
+        if (parsed.protocol !== "https:") {
+          throw new Error("URL must use https");
+        }
+        gmapsUrlFinal = trimmed;
+      } catch {
+        throw new AppError(422, "gmapsUrlFinal harus berupa URL valid dengan awalan https://", [
+          { field: "gmapsUrlFinal", message: "Link Google Maps harus valid dan diawali https://" },
+        ]);
+      }
+    }
+  }
+
   const catatanWarga =
     input.catatanWarga !== undefined && input.catatanWarga !== null
       ? input.catatanWarga.trim() || null
       : null;
 
-  const existing = await prisma.permintaanMit.findUnique({
-    where: { id: permintaanId },
-    select: { id: true, wargaId: true, jadwalId: true },
+  const existing = await prisma.pertemuanMit.findUnique({
+    where: { id: pertemuanId },
+    include: pertemuanFullInclude,
   });
 
   if (!existing) {
     throw new AppError(404, "Permintaan MIT tidak ditemukan");
   }
 
-  if (existing.wargaId !== wargaId) {
+  await assertWargaCanManagePertemuan(userId, existing);
+
+  if (existing.status !== PermintaanStatus.PENDING) {
     throw new AppError(
-      403,
-      "Anda tidak memiliki izin untuk memproses permintaan milik warga lain"
+      409,
+      `Permintaan berstatus ${existing.status} tidak dapat disetujui`
     );
   }
 
-  const finalDateOnly = extractUtcDateOnly(waktuFinal);
-
-  const updated = await prisma.$transaction(
-    async (tx) => {
-      // Serialize concurrent ACC / cancel mutations on the same jadwal slot
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(-1::int, ${existing.jadwalId}::int)`;
-
-      const [current, filledCount, matchedMinggu] = await Promise.all([
-        tx.permintaanMit.findUnique({
-          where: { id: permintaanId },
-          include: { jadwal: true },
-        }),
-        tx.permintaanMit.count({
-          where: {
-            jadwalId: existing.jadwalId,
-            status: { in: [PermintaanStatus.APPROVED, PermintaanStatus.COMPLETED] },
-          },
-        }),
-        tx.mingguMit.findFirst({
-          where: {
-            tanggalMulai: { lte: finalDateOnly },
-            tanggalSelesai: { gte: finalDateOnly },
-          },
-          select: { id: true },
-        }),
+  let finalWargaIds = existing.pesertaWarga.map((pw) => pw.wargaId);
+  if (input.wargaIds !== undefined) {
+    const unique = Array.from(new Set(input.wargaIds));
+    if (unique.length === 0) {
+      throw new AppError(422, "Minimal satu warga peserta harus dipilih saat ACC", [
+        { field: "wargaIds", message: "Pilih minimal 1 warga yang hadir" },
       ]);
+    }
+    finalWargaIds = unique;
+  }
 
-      if (!current) {
-        throw new AppError(404, "Permintaan MIT tidak ditemukan");
-      }
+  const [wargaRecords, aturan, loadMap] = await Promise.all([
+    prisma.user.findMany({
+      where: { id: { in: finalWargaIds }, role: Role.WARGA },
+      select: { id: true, nama: true, kelompokId: true },
+    }),
+    getAturanMitConfig(),
+    getWargaWeeklyLoadMap(finalWargaIds, existing.mingguId, existing.id),
+  ]);
 
-      if (current.status !== PermintaanStatus.PENDING) {
-        throw new AppError(409, "Permintaan sudah dibatalkan atau telah diproses");
-      }
-
-      if (filledCount >= current.jadwal.kuotaMaks) {
-        throw new AppError(409, "Kuota slot sudah penuh");
-      }
-
-      const resolvedMingguId = matchedMinggu?.id ?? current.mingguId;
-
-      const approved = await tx.permintaanMit.update({
-        where: { id: permintaanId },
-        data: {
-          status: PermintaanStatus.APPROVED,
-          waktuPertemuanFinal: waktuFinal,
-          lokasiFinal,
-          gmapsUrlFinal,
-          catatanWarga,
-          approvedAt: new Date(),
-          mingguId: resolvedMingguId,
-        },
-        include: wargaPermintaanInclude,
-      });
-
-      if (
-        filledCount + 1 >= current.jadwal.kuotaMaks &&
-        current.jadwal.status === JadwalStatus.OPEN
-      ) {
-        await tx.jadwalKetersediaan.update({
-          where: { id: current.jadwalId },
-          data: { status: JadwalStatus.FULL },
-        });
-        approved.jadwal.status = JadwalStatus.FULL;
-      }
-
-      return approved;
-    },
-    { maxWait: 10000, timeout: 15000 }
-  );
-
-  await createNotificationSafe({
-    userId: updated.mabaId,
-    judul: "Permintaan MIT Disetujui",
-    pesan: `${updated.warga.nama} menyetujui jadwal MIT di ${lokasiFinal}.`,
-    tipe: NotifikasiTipe.APPROVED,
-    refPermintaanId: updated.id,
-  });
-
-  return serializeWargaPermintaan(updated);
-}
-
-export async function rejectWargaPermintaan(
-  wargaId: number,
-  permintaanId: number,
-  input: RejectWargaPermintaanInput
-) {
-  const alasan = input.alasan.trim();
-  if (!alasan) {
-    throw new AppError(422, "Alasan penolakan wajib diisi", [
-      { field: "alasan", message: "alasan penolakan tidak boleh kosong" },
+  if (wargaRecords.length !== finalWargaIds.length) {
+    throw new AppError(422, "Daftar wargaIds mengandung user tidak valid atau bukan WARGA", [
+      { field: "wargaIds", message: "Semua peserta warga harus ber-role WARGA" },
     ]);
   }
 
-  const existing = await prisma.permintaanMit.findUnique({
-    where: { id: permintaanId },
-    select: { id: true, wargaId: true, jadwalId: true },
+  const kelompokId = existing.ketersediaan.kelompokId;
+  const wargaMap = new Map(wargaRecords.map((w) => [w.id, w]));
+
+  const warnings: string[] = [];
+  const addedMabaCount = existing.pesertaMaba.length;
+  for (const wId of finalWargaIds) {
+    const currentLoad = loadMap.get(wId) ?? 0;
+    const projected = currentLoad + addedMabaCount;
+    if (projected > aturan.warnMaxMabaPerWargaMinggu) {
+      const nama = wargaMap.get(wId)?.nama ?? `Warga #${wId}`;
+      warnings.push(
+        `${nama} akan menangani ${projected} maba di minggu ini (melebihi anjuran maks. ${aturan.warnMaxMabaPerWargaMinggu} maba/minggu).`
+      );
+    }
+  }
+
+  const updated = await prisma.$transaction(async (tx) => {
+    if (input.wargaIds !== undefined) {
+      await tx.pertemuanWarga.deleteMany({
+        where: { pertemuanId },
+      });
+      await tx.pertemuanWarga.createMany({
+        data: finalWargaIds.map((wId) => ({
+          pertemuanId,
+          wargaId: wId,
+          isFromKelompok:
+            kelompokId !== null && wargaMap.get(wId)?.kelompokId === kelompokId,
+        })),
+      });
+    }
+
+    return tx.pertemuanMit.update({
+      where: { id: pertemuanId },
+      data: {
+        status: PermintaanStatus.APPROVED,
+        waktuPertemuanFinal: waktuFinal,
+        lokasiFinal: input.lokasiFinal.trim(),
+        gmapsUrlFinal,
+        catatanWarga,
+        approvedAt: new Date(),
+      },
+      include: pertemuanFullInclude,
+    });
+  });
+
+  const actorNama =
+    wargaMap.get(userId)?.nama ??
+    updated.pesertaWarga[0]?.warga.nama ??
+    "Warga";
+
+  await Promise.all(
+    updated.pesertaMaba.map((pm) =>
+      createNotificationSafe({
+        userId: pm.mabaId,
+        judul: "Permintaan MIT Disetujui",
+        pesan: `${actorNama} menyetujui jadwal MIT di ${updated.lokasiFinal} (${updated.pesertaWarga.length} warga peserta).`,
+        tipe: NotifikasiTipe.APPROVED,
+        refPertemuanId: updated.id,
+      })
+    )
+  );
+
+  return {
+    ...serializePertemuan(updated),
+    warnings,
+  };
+}
+
+export async function rejectWargaPermintaan(
+  userId: number,
+  pertemuanId: number,
+  input: RejectWargaPermintaanInput
+) {
+  const existing = await prisma.pertemuanMit.findUnique({
+    where: { id: pertemuanId },
+    include: pertemuanFullInclude,
   });
 
   if (!existing) {
     throw new AppError(404, "Permintaan MIT tidak ditemukan");
   }
 
-  if (existing.wargaId !== wargaId) {
+  await assertWargaCanManagePertemuan(userId, existing);
+
+  if (existing.status !== PermintaanStatus.PENDING) {
     throw new AppError(
-      403,
-      "Anda tidak memiliki izin untuk menolak permintaan milik warga lain"
+      409,
+      `Permintaan berstatus ${existing.status} tidak dapat ditolak`
     );
   }
 
-  const updated = await prisma.$transaction(
-    async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(-1::int, ${existing.jadwalId}::int)`;
-
-      const current = await tx.permintaanMit.findUnique({
-        where: { id: permintaanId },
-        select: { id: true, status: true },
-      });
-
-      if (!current) {
-        throw new AppError(404, "Permintaan MIT tidak ditemukan");
-      }
-
-      if (current.status !== PermintaanStatus.PENDING) {
-        throw new AppError(409, "Permintaan sudah dibatalkan atau telah diproses");
-      }
-
-      return tx.permintaanMit.update({
-        where: { id: permintaanId },
-        data: {
-          status: PermintaanStatus.REJECTED,
-          alasanTolakAtauBatal: alasan,
-        },
-        include: wargaPermintaanInclude,
-      });
+  const alasan = input.alasan.trim();
+  const updated = await prisma.pertemuanMit.update({
+    where: { id: pertemuanId },
+    data: {
+      status: PermintaanStatus.REJECTED,
+      alasanTolakAtauBatal: alasan,
     },
-    { maxWait: 10000, timeout: 15000 }
-  );
-
-  await createNotificationSafe({
-    userId: updated.mabaId,
-    judul: "Permintaan MIT Ditolak",
-    pesan: `${updated.warga.nama} menolak permintaan MIT: ${alasan}`,
-    tipe: NotifikasiTipe.REJECTED,
-    refPermintaanId: updated.id,
+    include: pertemuanFullInclude,
   });
 
-  return serializeWargaPermintaan(updated);
+  const actor = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { nama: true },
+  });
+
+  await Promise.all(
+    updated.pesertaMaba.map((pm) =>
+      createNotificationSafe({
+        userId: pm.mabaId,
+        judul: "Permintaan MIT Ditolak",
+        pesan: `${actor?.nama ?? "Warga"} menolak permintaan MIT: ${alasan}`,
+        tipe: NotifikasiTipe.REJECTED,
+        refPertemuanId: updated.id,
+      })
+    )
+  );
+
+  return serializePertemuan(updated);
 }
 
 export async function completeWargaPermintaan(
   actor: { id: number; role: Role },
-  permintaanId: number,
+  pertemuanId: number,
   input: CompleteWargaPermintaanInput
 ) {
-  const ttdDigitalUrl = assertValidSignatureDataUrl(input.ttdDigitalUrl);
-
-  const existing = await prisma.permintaanMit.findUnique({
-    where: { id: permintaanId },
-    select: { id: true, wargaId: true, jadwalId: true },
+  const existing = await prisma.pertemuanMit.findUnique({
+    where: { id: pertemuanId },
+    include: pertemuanFullInclude,
   });
 
   if (!existing) {
     throw new AppError(404, "Permintaan MIT tidak ditemukan");
   }
 
-  if (actor.role !== Role.ADMIN && existing.wargaId !== actor.id) {
+  if (existing.status !== PermintaanStatus.APPROVED) {
     throw new AppError(
-      403,
-      "Anda tidak memiliki izin untuk mengonfirmasi selesai permintaan milik warga lain"
+      409,
+      `Hanya pertemuan berstatus APPROVED yang dapat dikonfirmasi selesai (status saat ini: ${existing.status})`
     );
   }
 
-  const completedAt = new Date();
+  let signingWargaId = actor.id;
+  if (actor.role === Role.ADMIN) {
+    signingWargaId =
+      input.wargaIdOverride ?? existing.pesertaWarga[0]?.wargaId ?? actor.id;
+  } else {
+    await assertWargaCanManagePertemuan(actor.id, existing);
+  }
 
-  const updated = await prisma.$transaction(
-    async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(-1::int, ${existing.jadwalId}::int)`;
-
-      const current = await tx.permintaanMit.findUnique({
-        where: { id: permintaanId },
-        select: {
-          id: true,
-          status: true,
-          mingguId: true,
-          waktuPertemuanFinal: true,
-        },
-      });
-
-      if (!current) {
-        throw new AppError(404, "Permintaan MIT tidak ditemukan");
-      }
-
-      if (current.status !== PermintaanStatus.APPROVED) {
-        throw new AppError(
-          409,
-          "Hanya permintaan berstatus APPROVED yang dapat dikonfirmasi selesai"
-        );
-      }
-
-      const refDateOnly = extractUtcDateOnly(current.waktuPertemuanFinal ?? completedAt);
-      const matchedMinggu = await tx.mingguMit.findFirst({
-        where: {
-          tanggalMulai: { lte: refDateOnly },
-          tanggalSelesai: { gte: refDateOnly },
-        },
-        select: { id: true },
-      });
-
-      return tx.permintaanMit.update({
-        where: { id: permintaanId },
-        data: {
-          status: PermintaanStatus.COMPLETED,
-          completedAt,
-          ttdDigitalUrl,
-          mingguId: matchedMinggu?.id ?? current.mingguId,
-        },
-        include: wargaPermintaanInclude,
-      });
-    },
-    { maxWait: 10000, timeout: 15000 }
-  );
-
-  await createNotificationSafe({
-    userId: updated.mabaId,
-    judul: "Tanda Tangan MIT Sah",
-    pesan: `${updated.warga.nama} telah mengonfirmasi pertemuan MIT Anda selesai.`,
-    tipe: NotifikasiTipe.COMPLETED,
-    refPermintaanId: updated.id,
+  const signingWarga = await prisma.user.findUnique({
+    where: { id: signingWargaId },
+    select: { id: true, nama: true, role: true, kelompokId: true, savedTtdUrl: true },
   });
 
-  return serializeWargaPermintaan(updated);
-}
+  if (!signingWarga || signingWarga.role !== Role.WARGA) {
+    throw new AppError(422, "Warga penandatangan tidak valid");
+  }
 
-export async function cancelWargaPermintaan(
-  wargaId: number,
-  permintaanId: number,
-  input: CancelWargaPermintaanInput
-) {
-  const alasan = input.alasan.trim();
-  if (!alasan) {
-    throw new AppError(422, "Alasan pembatalan wajib diisi", [
-      { field: "alasan", message: "alasan pembatalan tidak boleh kosong" },
+  let resolvedSignatureUrl: string | null = null;
+  let updatedSavedTtdUrl = signingWarga.savedTtdUrl;
+
+  if (input.useSavedSignature === true) {
+    if (!signingWarga.savedTtdUrl) {
+      throw new AppError(
+        422,
+        "Anda belum memiliki tanda tangan tersimpan. Silakan gambar tanda tangan baru terlebih dahulu.",
+        [{ field: "useSavedSignature", message: "Belum ada TTD tersimpan" }]
+      );
+    }
+    resolvedSignatureUrl = signingWarga.savedTtdUrl;
+  } else if (input.ttdDigitalUrl !== undefined && input.ttdDigitalUrl !== null) {
+    resolvedSignatureUrl = assertValidSignatureDataUrl(input.ttdDigitalUrl);
+  }
+
+  const validMabaIdSet = new Set(existing.pesertaMaba.map((pm) => pm.mabaId));
+  const targetMabaIds =
+    input.mabaIds && input.mabaIds.length > 0
+      ? Array.from(new Set(input.mabaIds)).filter((id) => validMabaIdSet.has(id))
+      : existing.pesertaMaba.map((pm) => pm.mabaId);
+
+  if (targetMabaIds.length === 0) {
+    throw new AppError(422, "Minimal satu maba peserta harus dipilih untuk TTD sah", [
+      { field: "mabaIds", message: "Maba peserta tidak valid" },
     ]);
   }
 
-  const existing = await prisma.permintaanMit.findUnique({
-    where: { id: permintaanId },
-    select: { id: true, wargaId: true, jadwalId: true },
+  const newlySignedMabaIds: number[] = [];
+
+  const updated = await prisma.$transaction(async (tx) => {
+    // Ensure signingWarga is listed in PertemuanWarga if they joined from same group
+    const isInPesertaWarga = existing.pesertaWarga.some(
+      (pw) => pw.wargaId === signingWarga.id
+    );
+    if (!isInPesertaWarga) {
+      await tx.pertemuanWarga.create({
+        data: {
+          pertemuanId,
+          wargaId: signingWarga.id,
+          isFromKelompok:
+            existing.ketersediaan.kelompokId !== null &&
+            signingWarga.kelompokId === existing.ketersediaan.kelompokId,
+        },
+      });
+    }
+
+    // Auto-save signature on first sign or when saveAsDefault=true
+    if (
+      resolvedSignatureUrl &&
+      (!signingWarga.savedTtdUrl || input.saveAsDefault === true)
+    ) {
+      await tx.user.update({
+        where: { id: signingWarga.id },
+        data: { savedTtdUrl: resolvedSignatureUrl },
+      });
+      updatedSavedTtdUrl = resolvedSignatureUrl;
+    }
+
+    // Record TtdPertemuan per (mabaId, signingWarga.id) obeying 1 Warga = 1 TTD Sah
+    const existingPairs = await tx.ttdPertemuan.findMany({
+      where: {
+        wargaId: signingWarga.id,
+        mabaId: { in: targetMabaIds },
+      },
+      select: { mabaId: true },
+    });
+    const alreadySignedMaba = new Set(existingPairs.map((p) => p.mabaId));
+
+    for (const mId of targetMabaIds) {
+      if (alreadySignedMaba.has(mId)) continue;
+      await tx.ttdPertemuan.create({
+        data: {
+          pertemuanId,
+          mabaId: mId,
+          wargaId: signingWarga.id,
+          mingguId: existing.mingguId,
+          ttdDigitalUrl: resolvedSignatureUrl,
+        },
+      });
+      newlySignedMabaIds.push(mId);
+    }
+
+    // Check if ALL pesertaWarga x ALL pesertaMaba pairs now have TTD
+    const latestPertemuan = await tx.pertemuanMit.findUniqueOrThrow({
+      where: { id: pertemuanId },
+      include: pertemuanFullInclude,
+    });
+
+    const allWargaIds = latestPertemuan.pesertaWarga.map((pw) => pw.wargaId);
+    const allMabaIds = latestPertemuan.pesertaMaba.map((pm) => pm.mabaId);
+    const allGlobalPairs = await tx.ttdPertemuan.findMany({
+      where: {
+        wargaId: { in: allWargaIds },
+        mabaId: { in: allMabaIds },
+      },
+      select: { wargaId: true, mabaId: true },
+    });
+    const pairKeySet = new Set(
+      allGlobalPairs.map((p) => `${p.mabaId}:${p.wargaId}`)
+    );
+
+    const allCompleted = allMabaIds.every((mId) =>
+      allWargaIds.every((wId) => pairKeySet.has(`${mId}:${wId}`))
+    );
+
+    if (allCompleted) {
+      return tx.pertemuanMit.update({
+        where: { id: pertemuanId },
+        data: {
+          status: PermintaanStatus.COMPLETED,
+          completedAt: new Date(),
+        },
+        include: pertemuanFullInclude,
+      });
+    }
+
+    return latestPertemuan;
+  });
+
+  await Promise.all(
+    newlySignedMabaIds.map((mId) =>
+      createNotificationSafe({
+        userId: mId,
+        judul: "Tanda Tangan MIT Sah",
+        pesan: `${signingWarga.nama} telah mengonfirmasi pertemuan MIT Anda selesai & TTD sah.`,
+        tipe: NotifikasiTipe.COMPLETED,
+        refPertemuanId: updated.id,
+      })
+    )
+  );
+
+  return {
+    ...serializePertemuan(updated),
+    signedCount: newlySignedMabaIds.length,
+    savedTtdUrl: updatedSavedTtdUrl,
+  };
+}
+
+export async function cancelWargaPermintaan(
+  userId: number,
+  pertemuanId: number,
+  input: CancelWargaPermintaanInput
+) {
+  const existing = await prisma.pertemuanMit.findUnique({
+    where: { id: pertemuanId },
+    include: pertemuanFullInclude,
   });
 
   if (!existing) {
-    throw new AppError(404, "Permintaan MIT tidak ditemukan");
+    throw new AppError(404, "Pertemuan MIT tidak ditemukan");
   }
 
-  if (existing.wargaId !== wargaId) {
+  await assertWargaCanManagePertemuan(userId, existing);
+
+  if (existing.status !== PermintaanStatus.APPROVED) {
     throw new AppError(
-      403,
-      "Anda tidak memiliki izin untuk membatalkan permintaan milik warga lain"
+      409,
+      `Hanya jadwal berstatus APPROVED yang dapat dibatalkan oleh warga (status saat ini: ${existing.status})`
     );
   }
 
-  const updated = await prisma.$transaction(
-    async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(-1::int, ${existing.jadwalId}::int)`;
-
-      const current = await tx.permintaanMit.findUnique({
-        where: { id: permintaanId },
-        include: { jadwal: true },
-      });
-
-      if (!current) {
-        throw new AppError(404, "Permintaan MIT tidak ditemukan");
-      }
-
-      if (current.status === PermintaanStatus.COMPLETED) {
-        throw new AppError(400, "Permintaan yang sudah selesai tidak dapat dibatalkan");
-      }
-
-      if (current.status !== PermintaanStatus.APPROVED) {
-        throw new AppError(409, "Hanya jadwal berstatus APPROVED yang dapat dibatalkan warga");
-      }
-
-      const meetingTime =
-        current.waktuPertemuanFinal ??
-        getSlotStartDateTime(current.jadwal.tanggal, current.jadwal.jamMulai);
-
-      if (meetingTime.getTime() <= Date.now()) {
-        throw new AppError(
-          400,
-          "Jadwal yang sudah melewati waktu pertemuan tidak dapat dibatalkan"
-        );
-      }
-
-      const cancelled = await tx.permintaanMit.update({
-        where: { id: permintaanId },
-        data: {
-          status: PermintaanStatus.CANCELLED,
-          alasanTolakAtauBatal: alasan,
-        },
-        include: wargaPermintaanInclude,
-      });
-
-      if (current.jadwal.status === JadwalStatus.FULL) {
-        const remainingFilled = await tx.permintaanMit.count({
-          where: {
-            jadwalId: current.jadwalId,
-            status: { in: [PermintaanStatus.APPROVED, PermintaanStatus.COMPLETED] },
-          },
-        });
-
-        if (remainingFilled < current.jadwal.kuotaMaks) {
-          await tx.jadwalKetersediaan.update({
-            where: { id: current.jadwalId },
-            data: { status: JadwalStatus.OPEN },
-          });
-          cancelled.jadwal.status = JadwalStatus.OPEN;
-        }
-      }
-
-      return cancelled;
+  const alasan = input.alasan.trim();
+  const updated = await prisma.pertemuanMit.update({
+    where: { id: pertemuanId },
+    data: {
+      status: PermintaanStatus.CANCELLED,
+      alasanTolakAtauBatal: alasan,
     },
-    { maxWait: 10000, timeout: 15000 }
-  );
-
-  await createNotificationSafe({
-    userId: updated.mabaId,
-    judul: "Jadwal MIT Dibatalkan Warga",
-    pesan: `${updated.warga.nama} membatalkan jadwal MIT: ${alasan}`,
-    tipe: NotifikasiTipe.CANCELLED,
-    refPermintaanId: updated.id,
+    include: pertemuanFullInclude,
   });
 
-  return serializeWargaPermintaan(updated);
+  const actor = await prisma.user.findUnique({
+    where: { id: userId },
+    select: { nama: true },
+  });
+
+  await Promise.all(
+    updated.pesertaMaba.map((pm) =>
+      createNotificationSafe({
+        userId: pm.mabaId,
+        judul: "Jadwal MIT Dibatalkan Warga",
+        pesan: `${actor?.nama ?? "Warga"} membatalkan jadwal MIT: ${alasan}`,
+        tipe: NotifikasiTipe.CANCELLED,
+        refPertemuanId: updated.id,
+      })
+    )
+  );
+
+  return serializePertemuan(updated);
 }

@@ -1,13 +1,15 @@
-import { JadwalStatus, PermintaanStatus, Role, type MingguMit } from "@prisma/client";
+import { PermintaanStatus, Role, type MingguMit } from "@prisma/client";
+import { getAturanMitConfig } from "../lib/angkatan";
 import { AppError } from "../lib/http";
 import { prisma } from "../lib/prisma";
 import { formatIsoDate } from "../routes/minggu.routes";
 
-export type WargaStatusMinggu = "OPEN" | "FULL" | "NOT_OPENED";
+export type WargaStatusMinggu = "OPEN" | "NOT_AVAILABLE" | "NOT_OPENED";
 
 export interface MonitoringWargaFilter {
   mingguId?: number;
   kelompokId?: number;
+  angkatan?: number;
   status?: WargaStatusMinggu;
   search?: string;
 }
@@ -15,7 +17,7 @@ export interface MonitoringWargaFilter {
 export interface ReportingMabaFilter {
   mingguId?: number;
   memenuhiMinggu?: boolean;
-  memenuhiKomposisi?: boolean;
+  memenuhiThreshold?: boolean;
   search?: string;
 }
 
@@ -52,13 +54,17 @@ export async function resolveTargetMinggu(mingguId?: number): Promise<MingguMit 
 }
 
 export async function getMonitoringWarga(filter: MonitoringWargaFilter) {
-  const minggu = await resolveTargetMinggu(filter.mingguId);
+  const [minggu, aturan] = await Promise.all([
+    resolveTargetMinggu(filter.mingguId),
+    getAturanMitConfig(),
+  ]);
   const search = filter.search?.trim();
 
   const wargaList = await prisma.user.findMany({
     where: {
       role: Role.WARGA,
       ...(filter.kelompokId !== undefined ? { kelompokId: filter.kelompokId } : {}),
+      ...(filter.angkatan !== undefined ? { angkatan: filter.angkatan } : {}),
       ...(search
         ? {
             OR: [
@@ -68,12 +74,14 @@ export async function getMonitoringWarga(filter: MonitoringWargaFilter) {
           }
         : {}),
     },
-    orderBy: [{ nama: "asc" }],
+    orderBy: [{ angkatan: "asc" }, { nama: "asc" }],
     select: {
       id: true,
       nama: true,
       nimNrp: true,
+      angkatan: true,
       noKontak: true,
+      kelompokId: true,
       kelompok: {
         select: {
           id: true,
@@ -84,23 +92,49 @@ export async function getMonitoringWarga(filter: MonitoringWargaFilter) {
   });
 
   const wargaIds = wargaList.map((w) => w.id);
-
-  // Aggregate slots & permintaan in 2 batch queries (no N+1)
-  const slotStats = new Map<number, { total: number; open: number }>();
+  const availWargaSet = new Set<number>();
+  const closedKelompokSet = new Set<number>();
+  const closedOwnerSet = new Set<number>();
   const reqStats = new Map<number, { masuk: number; acc: number; selesai: number }>();
 
+  const ensureReqStat = (wId: number) => {
+    let cur = reqStats.get(wId);
+    if (!cur) {
+      cur = { masuk: 0, acc: 0, selesai: 0 };
+      reqStats.set(wId, cur);
+    }
+    return cur;
+  };
+
   if (minggu && wargaIds.length > 0) {
-    const [jadwalGrouped, permintaanGrouped] = await Promise.all([
-      prisma.jadwalKetersediaan.groupBy({
-        by: ["wargaId", "status"],
-        where: {
-          mingguId: minggu.id,
-          wargaId: { in: wargaIds },
+    const [ketersediaanRows, pertemuanWargaRows, ttdGrouped] = await Promise.all([
+      prisma.ketersediaanMingguan.findMany({
+        where: { mingguId: minggu.id },
+        select: {
+          id: true,
+          kelompokId: true,
+          ownerWargaId: true,
+          isAvailable: true,
+          wargaPeserta: {
+            where: { wargaId: { in: wargaIds } },
+            select: { wargaId: true },
+          },
         },
-        _count: { _all: true },
       }),
-      prisma.permintaanMit.groupBy({
-        by: ["wargaId", "status"],
+      prisma.pertemuanWarga.findMany({
+        where: {
+          wargaId: { in: wargaIds },
+          pertemuan: { mingguId: minggu.id },
+        },
+        select: {
+          wargaId: true,
+          pertemuan: {
+            select: { status: true },
+          },
+        },
+      }),
+      prisma.ttdPertemuan.groupBy({
+        by: ["wargaId"],
         where: {
           mingguId: minggu.id,
           wargaId: { in: wargaIds },
@@ -109,65 +143,73 @@ export async function getMonitoringWarga(filter: MonitoringWargaFilter) {
       }),
     ]);
 
-    for (const row of jadwalGrouped) {
-      const cur = slotStats.get(row.wargaId) ?? { total: 0, open: 0 };
-      cur.total += row._count._all;
-      if (row.status === JadwalStatus.OPEN) {
-        cur.open += row._count._all;
+    for (const k of ketersediaanRows) {
+      if (k.isAvailable) {
+        for (const wp of k.wargaPeserta) {
+          availWargaSet.add(wp.wargaId);
+        }
+      } else {
+        if (k.kelompokId !== null) closedKelompokSet.add(k.kelompokId);
+        if (k.ownerWargaId !== null) closedOwnerSet.add(k.ownerWargaId);
       }
-      slotStats.set(row.wargaId, cur);
     }
 
-    for (const row of permintaanGrouped) {
-      const cur = reqStats.get(row.wargaId) ?? { masuk: 0, acc: 0, selesai: 0 };
-      if (row.status !== PermintaanStatus.CANCELLED) {
-        cur.masuk += row._count._all;
+    for (const pw of pertemuanWargaRows) {
+      const cur = ensureReqStat(pw.wargaId);
+      if (pw.pertemuan.status !== PermintaanStatus.CANCELLED) {
+        cur.masuk += 1;
       }
       if (
-        row.status === PermintaanStatus.APPROVED ||
-        row.status === PermintaanStatus.COMPLETED
+        pw.pertemuan.status === PermintaanStatus.APPROVED ||
+        pw.pertemuan.status === PermintaanStatus.COMPLETED
       ) {
-        cur.acc += row._count._all;
+        cur.acc += 1;
       }
-      if (row.status === PermintaanStatus.COMPLETED) {
-        cur.selesai += row._count._all;
-      }
-      reqStats.set(row.wargaId, cur);
+    }
+
+    for (const row of ttdGrouped) {
+      ensureReqStat(row.wargaId).selesai = row._count._all;
     }
   }
 
   const allItems = wargaList.map((w) => {
-    const slots = slotStats.get(w.id) ?? { total: 0, open: 0 };
     const reqs = reqStats.get(w.id) ?? { masuk: 0, acc: 0, selesai: 0 };
 
     let statusMinggu: WargaStatusMinggu;
-    if (slots.total === 0) {
-      statusMinggu = "NOT_OPENED";
-    } else if (slots.open > 0) {
+    if (availWargaSet.has(w.id)) {
       statusMinggu = "OPEN";
+    } else if (
+      (w.kelompokId !== null && closedKelompokSet.has(w.kelompokId)) ||
+      closedOwnerSet.has(w.id)
+    ) {
+      statusMinggu = "NOT_AVAILABLE";
     } else {
-      statusMinggu = "FULL";
+      statusMinggu = "NOT_OPENED";
     }
 
     return {
       wargaId: w.id,
       nama: w.nama,
       nimNrp: w.nimNrp,
+      angkatan: w.angkatan,
       noKontak: w.noKontak,
       kelompok: w.kelompok,
       statusMinggu,
-      totalSlot: slots.total,
       requestMasuk: reqs.masuk,
       totalAcc: reqs.acc,
       totalSelesai: reqs.selesai,
+      warnMaxMabaPerWargaMinggu: aturan.warnMaxMabaPerWargaMinggu,
+      exceedsWeeklyWarning: reqs.selesai >= aturan.warnMaxMabaPerWargaMinggu,
     };
   });
 
   const summary = {
     totalWarga: allItems.length,
-    sudahBuka: allItems.filter((item) => item.statusMinggu !== "NOT_OPENED").length,
+    sudahBuka: allItems.filter((item) => item.statusMinggu === "OPEN").length,
+    tidakAvail: allItems.filter((item) => item.statusMinggu === "NOT_AVAILABLE").length,
     belumBuka: allItems.filter((item) => item.statusMinggu === "NOT_OPENED").length,
     totalSelesai: allItems.reduce((acc, item) => acc + item.totalSelesai, 0),
+    warnMaxMabaPerWargaMinggu: aturan.warnMaxMabaPerWargaMinggu,
   };
 
   const items = filter.status
@@ -186,7 +228,7 @@ export async function getReportingMaba(filter: ReportingMabaFilter) {
   const mingguTarget = minggu?.targetMinWarga ?? 8;
   const search = filter.search?.trim();
 
-  const [mabaList, kelompokList] = await Promise.all([
+  const [mabaList, thresholds] = await Promise.all([
     prisma.user.findMany({
       where: {
         role: Role.MABA,
@@ -208,56 +250,48 @@ export async function getReportingMaba(filter: ReportingMabaFilter) {
         noKontak: true,
       },
     }),
-    prisma.kelompokWarga.findMany({
-      orderBy: [{ namaKelompok: "asc" }],
-      select: {
-        id: true,
-        namaKelompok: true,
-        targetMinKomposisi: true,
-      },
+    prisma.thresholdAngkatan.findMany({
+      orderBy: [{ angkatan: "asc" }],
     }),
   ]);
 
   const mabaIds = mabaList.map((m) => m.id);
+  const totalTargetThreshold = thresholds.reduce(
+    (sum, t) => sum + t.targetMinWarga,
+    0
+  );
 
-  // Fetch all COMPLETED meetings for these maba in one batch query (no N+1)
-  const completedRows =
+  const ttdRows =
     mabaIds.length > 0
-      ? await prisma.permintaanMit.findMany({
-          where: {
-            mabaId: { in: mabaIds },
-            status: PermintaanStatus.COMPLETED,
-          },
+      ? await prisma.ttdPertemuan.findMany({
+          where: { mabaId: { in: mabaIds } },
           select: {
             mabaId: true,
             wargaId: true,
             mingguId: true,
             warga: {
-              select: {
-                kelompokId: true,
-              },
+              select: { angkatan: true },
             },
           },
         })
       : [];
 
-  // Track unique warga per maba globally, per target minggu, and per kelompok
   const mabaAgg = new Map<
     number,
     {
       allWargaIds: Set<number>;
       mingguWargaIds: Set<number>;
-      kelompokWargaIds: Map<number, Set<number>>;
+      angkatanWargaIds: Map<number, Set<number>>;
     }
   >();
 
-  for (const row of completedRows) {
+  for (const row of ttdRows) {
     let agg = mabaAgg.get(row.mabaId);
     if (!agg) {
       agg = {
         allWargaIds: new Set<number>(),
         mingguWargaIds: new Set<number>(),
-        kelompokWargaIds: new Map<number, Set<number>>(),
+        angkatanWargaIds: new Map<number, Set<number>>(),
       };
       mabaAgg.set(row.mabaId, agg);
     }
@@ -268,12 +302,12 @@ export async function getReportingMaba(filter: ReportingMabaFilter) {
       agg.mingguWargaIds.add(row.wargaId);
     }
 
-    const kId = row.warga.kelompokId;
-    if (kId !== null) {
-      let set = agg.kelompokWargaIds.get(kId);
+    const angkatan = row.warga.angkatan;
+    if (angkatan !== null) {
+      let set = agg.angkatanWargaIds.get(angkatan);
       if (!set) {
         set = new Set<number>();
-        agg.kelompokWargaIds.set(kId, set);
+        agg.angkatanWargaIds.set(angkatan, set);
       }
       set.add(row.wargaId);
     }
@@ -285,11 +319,17 @@ export async function getReportingMaba(filter: ReportingMabaFilter) {
     const mingguTercapai = agg?.mingguWargaIds.size ?? 0;
     const memenuhiMinggu = mingguTercapai >= mingguTarget;
 
-    const memenuhiKomposisi = kelompokList.every((k) => {
-      if (k.targetMinKomposisi <= 0) return true;
-      const achieved = agg?.kelompokWargaIds.get(k.id)?.size ?? 0;
-      return achieved >= k.targetMinKomposisi;
+    const thresholdProgress = thresholds.map((t) => {
+      const tercapai = agg?.angkatanWargaIds.get(t.angkatan)?.size ?? 0;
+      return {
+        angkatan: t.angkatan,
+        tercapai,
+        target: t.targetMinWarga,
+        memenuhi: tercapai >= t.targetMinWarga,
+      };
     });
+
+    const memenuhiThreshold = thresholdProgress.every((tp) => tp.memenuhi);
 
     return {
       mabaId: maba.id,
@@ -298,10 +338,12 @@ export async function getReportingMaba(filter: ReportingMabaFilter) {
       email: maba.email,
       noKontak: maba.noKontak,
       totalTtdSah,
+      totalTargetThreshold,
       mingguTercapai,
       mingguTarget,
       memenuhiMinggu,
-      memenuhiKomposisi,
+      memenuhiThreshold,
+      thresholdProgress,
     };
   });
 
@@ -309,26 +351,31 @@ export async function getReportingMaba(filter: ReportingMabaFilter) {
     totalMaba: allItems.length,
     memenuhiMingguIni: allItems.filter((item) => item.memenuhiMinggu).length,
     belumMemenuhi: allItems.filter((item) => !item.memenuhiMinggu).length,
-    komposisiLengkap: allItems.filter((item) => item.memenuhiKomposisi).length,
+    thresholdLengkap: allItems.filter((item) => item.memenuhiThreshold).length,
+    totalTargetThreshold,
   };
 
   let items = allItems;
   if (filter.memenuhiMinggu !== undefined) {
     items = items.filter((item) => item.memenuhiMinggu === filter.memenuhiMinggu);
   }
-  if (filter.memenuhiKomposisi !== undefined) {
-    items = items.filter((item) => item.memenuhiKomposisi === filter.memenuhiKomposisi);
+  if (filter.memenuhiThreshold !== undefined) {
+    items = items.filter((item) => item.memenuhiThreshold === filter.memenuhiThreshold);
   }
 
   return {
     minggu: serializeMingguBrief(minggu),
+    thresholds: thresholds.map((t) => ({
+      angkatan: t.angkatan,
+      targetMinWarga: t.targetMinWarga,
+    })),
     summary,
     items,
   };
 }
 
 export async function getReportingMabaDetail(mabaId: number, mingguId?: number) {
-  const [maba, minggu, kelompokList, completedList] = await Promise.all([
+  const [maba, minggu, thresholds, ttdList] = await Promise.all([
     prisma.user.findUnique({
       where: { id: mabaId },
       select: {
@@ -341,31 +388,26 @@ export async function getReportingMabaDetail(mabaId: number, mingguId?: number) 
       },
     }),
     resolveTargetMinggu(mingguId),
-    prisma.kelompokWarga.findMany({
-      orderBy: [{ namaKelompok: "asc" }],
-      select: {
-        id: true,
-        namaKelompok: true,
-        targetMinKomposisi: true,
-      },
+    prisma.thresholdAngkatan.findMany({
+      orderBy: [{ angkatan: "asc" }],
     }),
-    prisma.permintaanMit.findMany({
-      where: {
-        mabaId,
-        status: PermintaanStatus.COMPLETED,
-      },
-      orderBy: [{ completedAt: "desc" }, { id: "desc" }],
+    prisma.ttdPertemuan.findMany({
+      where: { mabaId },
+      orderBy: [{ signedAt: "desc" }, { id: "desc" }],
       select: {
         id: true,
+        pertemuanId: true,
         mingguId: true,
-        waktuPertemuanFinal: true,
-        lokasiFinal: true,
-        gmapsUrlFinal: true,
         ttdDigitalUrl: true,
-        completedAt: true,
+        signedAt: true,
         minggu: {
+          select: { nomorMinggu: true },
+        },
+        pertemuan: {
           select: {
-            nomorMinggu: true,
+            waktuPertemuanFinal: true,
+            lokasiFinal: true,
+            gmapsUrlFinal: true,
           },
         },
         warga: {
@@ -373,11 +415,9 @@ export async function getReportingMabaDetail(mabaId: number, mingguId?: number) 
             id: true,
             nimNrp: true,
             nama: true,
+            angkatan: true,
             kelompok: {
-              select: {
-                id: true,
-                namaKelompok: true,
-              },
+              select: { id: true, namaKelompok: true },
             },
           },
         },
@@ -391,32 +431,31 @@ export async function getReportingMabaDetail(mabaId: number, mingguId?: number) 
 
   const allWargaIds = new Set<number>();
   const mingguWargaIds = new Set<number>();
-  const kelompokWargaIds = new Map<number, Set<number>>();
+  const angkatanWargaIds = new Map<number, Set<number>>();
 
-  for (const row of completedList) {
+  for (const row of ttdList) {
     allWargaIds.add(row.warga.id);
     if (minggu && row.mingguId === minggu.id) {
       mingguWargaIds.add(row.warga.id);
     }
-    const kId = row.warga.kelompok?.id ?? null;
-    if (kId !== null) {
-      let set = kelompokWargaIds.get(kId);
+    const angkatan = row.warga.angkatan;
+    if (angkatan !== null) {
+      let set = angkatanWargaIds.get(angkatan);
       if (!set) {
         set = new Set<number>();
-        kelompokWargaIds.set(kId, set);
+        angkatanWargaIds.set(angkatan, set);
       }
       set.add(row.warga.id);
     }
   }
 
-  const komposisi = kelompokList.map((k) => {
-    const tercapai = kelompokWargaIds.get(k.id)?.size ?? 0;
-    const kekurangan = Math.max(k.targetMinKomposisi - tercapai, 0);
+  const thresholdAngkatan = thresholds.map((t) => {
+    const tercapai = angkatanWargaIds.get(t.angkatan)?.size ?? 0;
+    const kekurangan = Math.max(t.targetMinWarga - tercapai, 0);
     return {
-      kelompokId: k.id,
-      namaKelompok: k.namaKelompok,
+      angkatan: t.angkatan,
       tercapai,
-      target: k.targetMinKomposisi,
+      target: t.targetMinWarga,
       kekurangan,
       terpenuhi: kekurangan === 0,
     };
@@ -424,6 +463,10 @@ export async function getReportingMabaDetail(mabaId: number, mingguId?: number) 
 
   const mingguTarget = minggu?.targetMinWarga ?? 8;
   const mingguTercapai = mingguWargaIds.size;
+  const totalTargetThreshold = thresholds.reduce(
+    (sum, t) => sum + t.targetMinWarga,
+    0
+  );
 
   return {
     maba: {
@@ -436,22 +479,24 @@ export async function getReportingMabaDetail(mabaId: number, mingguId?: number) 
     minggu: serializeMingguBrief(minggu),
     ringkasan: {
       totalTtdSah: allWargaIds.size,
+      totalTargetThreshold,
       mingguTercapai,
       mingguTarget,
       memenuhiMinggu: mingguTercapai >= mingguTarget,
-      memenuhiKomposisi: komposisi.every((k) => k.terpenuhi),
+      memenuhiThreshold: thresholdAngkatan.every((k) => k.terpenuhi),
     },
-    komposisi,
-    riwayatSelesai: completedList.map((row) => ({
-      permintaanId: row.id,
+    thresholdAngkatan,
+    riwayatSelesai: ttdList.map((row) => ({
+      id: row.id,
+      pertemuanId: row.pertemuanId,
       mingguId: row.mingguId,
       nomorMinggu: row.minggu.nomorMinggu,
       warga: row.warga,
-      waktuPertemuanFinal: row.waktuPertemuanFinal,
-      lokasiFinal: row.lokasiFinal,
-      gmapsUrlFinal: row.gmapsUrlFinal,
+      waktuPertemuanFinal: row.pertemuan.waktuPertemuanFinal,
+      lokasiFinal: row.pertemuan.lokasiFinal,
+      gmapsUrlFinal: row.pertemuan.gmapsUrlFinal,
       ttdDigitalUrl: row.ttdDigitalUrl,
-      completedAt: row.completedAt,
+      completedAt: row.signedAt,
     })),
   };
 }

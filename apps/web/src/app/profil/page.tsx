@@ -1,19 +1,27 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import {
   AlertCircle,
   CheckCircle2,
   Eye,
   EyeOff,
+  GraduationCap,
   KeyRound,
   Loader2,
   LogOut,
   Mail,
+  PenTool,
   Phone,
+  Save,
   ShieldCheck,
+  Trash2,
   Users,
 } from "lucide-react";
+import {
+  DigitalSignaturePad,
+  type DigitalSignaturePadHandle,
+} from "@/components/shared/digital-signature-pad";
 import { FolderPageFrame } from "@/components/ui/folder-page-frame";
 import { Input } from "@/components/ui/input";
 import { useAuth } from "@/context/auth-context";
@@ -54,8 +62,9 @@ function buildBarcodeBars(seed: string): number[] {
 }
 
 export default function ProfilPage() {
-  const { user, logout } = useAuth();
+  const { user, logout, refreshSession } = useAuth();
   const { showToast } = useToast();
+  const sigPadRef = useRef<DigitalSignaturePadHandle | null>(null);
 
   const [currentPassword, setCurrentPassword] = useState("");
   const [newPassword, setNewPassword] = useState("");
@@ -69,6 +78,12 @@ export default function ProfilPage() {
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
   const [isLoggingOut, setIsLoggingOut] = useState(false);
+
+  // Saved signature states (WARGA)
+  const [editingSig, setEditingSig] = useState(false);
+  const [hasSigStrokes, setHasSigStrokes] = useState(false);
+  const [savingSig, setSavingSig] = useState(false);
+  const [sigError, setSigError] = useState<string | null>(null);
 
   const role: Role = user?.role ?? "MABA";
   const passMeta = ROLE_PASS_META[role];
@@ -258,18 +273,33 @@ export default function ProfilPage() {
                   </div>
 
                   {(role === "WARGA" || user?.kelompok?.namaKelompok) && (
-                    <div
-                      style={{ borderColor: "var(--divider)" }}
-                      className="flex items-center justify-between gap-3 border-t pt-2.5"
-                    >
-                      <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
-                        <Users className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
-                        <span>Kelompok Warga</span>
-                      </span>
-                      <span className="font-mono text-[11.5px] font-bold text-[var(--sky-deep)]">
-                        {user?.kelompok?.namaKelompok ?? "Belum diatur"}
-                      </span>
-                    </div>
+                    <>
+                      <div
+                        style={{ borderColor: "var(--divider)" }}
+                        className="flex items-center justify-between gap-3 border-t pt-2.5"
+                      >
+                        <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
+                          <Users className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
+                          <span>Kelompok Warga</span>
+                        </span>
+                        <span className="font-mono text-[11.5px] font-bold text-[var(--sky-deep)]">
+                          {user?.kelompok?.namaKelompok ?? "Belum diatur"}
+                        </span>
+                      </div>
+
+                      <div
+                        style={{ borderColor: "var(--divider)" }}
+                        className="flex items-center justify-between gap-3 border-t pt-2.5"
+                      >
+                        <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
+                          <GraduationCap className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
+                          <span>Angkatan</span>
+                        </span>
+                        <span className="font-mono text-[11.5px] font-bold text-[var(--text-primary)]">
+                          {user?.angkatan ?? "Belum diatur"}
+                        </span>
+                      </div>
+                    </>
                   )}
 
                   <div
@@ -535,6 +565,141 @@ export default function ProfilPage() {
               </button>
             </div>
           </form>
+
+          {role === "WARGA" && (
+            <div
+              style={{ borderColor: "var(--divider)" }}
+              className="mt-6 space-y-3 border-t pt-5"
+            >
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <div>
+                  <h3 className="flex items-center gap-2 text-sm font-bold text-[var(--text-primary)]">
+                    <PenTool className="h-4 w-4 text-[var(--sky-deep)]" />
+                    <span>Tanda Tangan Digital Tersimpan (Auto-Save)</span>
+                  </h3>
+                  <p className="text-xs text-[var(--text-secondary)]">
+                    TTD ini otomatis tersimpan saat kamu menandatangani pertemuan pertama dan bisa dipilih langsung dengan 1 klik.
+                  </p>
+                </div>
+              </div>
+
+              {sigError && (
+                <div
+                  role="alert"
+                  style={{
+                    background: "var(--alert-soft)",
+                    borderColor: "var(--alert)",
+                    color: "var(--alert)",
+                  }}
+                  className="rounded-[10px] border px-3 py-2 text-xs font-medium"
+                >
+                  {sigError}
+                </div>
+              )}
+
+              {user?.savedTtdUrl && !editingSig ? (
+                <div className="space-y-3">
+                  <div className="inline-flex rounded-[12px] border border-[var(--border-soft)] bg-white p-3">
+                    {/* eslint-disable-next-line @next/next/no-img-element */}
+                    <img
+                      src={user.savedTtdUrl}
+                      alt="Tanda tangan digital tersimpan"
+                      className="h-24 w-auto object-contain"
+                    />
+                  </div>
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingSig}
+                      onClick={() => {
+                        setSigError(null);
+                        setHasSigStrokes(false);
+                        setEditingSig(true);
+                      }}
+                      className="vec-btn inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px] font-bold"
+                    >
+                      <PenTool className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
+                      <span>Ganti TTD</span>
+                    </button>
+                    <button
+                      type="button"
+                      disabled={savingSig}
+                      onClick={async () => {
+                        setSavingSig(true);
+                        setSigError(null);
+                        try {
+                          await authApi.deleteSignature();
+                          await refreshSession();
+                          showToast("Tanda tangan tersimpan dihapus.", "info");
+                        } catch (err) {
+                          setSigError(
+                            isApiError(err) ? err.message : "Gagal menghapus TTD.",
+                          );
+                        } finally {
+                          setSavingSig(false);
+                        }
+                      }}
+                      style={{ color: "var(--alert)" }}
+                      className="vec-btn inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px] font-bold"
+                    >
+                      <Trash2 className="h-3.5 w-3.5" />
+                      <span>Hapus TTD</span>
+                    </button>
+                  </div>
+                </div>
+              ) : (
+                <div className="space-y-3">
+                  <DigitalSignaturePad
+                    ref={sigPadRef}
+                    disabled={savingSig}
+                    optionalTag="(Auto-Save)"
+                    onHasStrokesChange={setHasSigStrokes}
+                  />
+                  <div className="flex flex-wrap items-center gap-2">
+                    <button
+                      type="button"
+                      disabled={savingSig || !hasSigStrokes}
+                      onClick={async () => {
+                        const dataUrl = sigPadRef.current?.exportPngDataUrl();
+                        if (!dataUrl) {
+                          setSigError("Silakan gambar tanda tangan terlebih dahulu.");
+                          return;
+                        }
+                        setSavingSig(true);
+                        setSigError(null);
+                        try {
+                          await authApi.saveSignature(dataUrl);
+                          await refreshSession();
+                          setEditingSig(false);
+                          showToast("Tanda tangan default berhasil disimpan.", "success");
+                        } catch (err) {
+                          setSigError(
+                            isApiError(err) ? err.message : "Gagal menyimpan TTD.",
+                          );
+                        } finally {
+                          setSavingSig(false);
+                        }
+                      }}
+                      className="inline-flex cursor-pointer items-center gap-1.5 rounded-[10px] bg-gradient-to-r from-[#4B6982] to-[#73B0D0] px-4 py-2 font-mono text-xs font-bold uppercase text-white disabled:opacity-50"
+                    >
+                      <Save className="h-3.5 w-3.5" />
+                      <span>{savingSig ? "Menyimpan..." : "Simpan TTD Default"}</span>
+                    </button>
+                    {user?.savedTtdUrl && (
+                      <button
+                        type="button"
+                        disabled={savingSig}
+                        onClick={() => setEditingSig(false)}
+                        className="vec-btn px-3.5 py-2 font-mono text-xs font-bold"
+                      >
+                        Batal
+                      </button>
+                    )}
+                  </div>
+                </div>
+              )}
+            </div>
+          )}
         </section>
       </div>
     </FolderPageFrame>

@@ -7,11 +7,24 @@ export interface ReportingMingguBrief {
   isActive: boolean;
 }
 
+export interface ReportingThresholdBrief {
+  angkatan: number;
+  targetMinWarga: number;
+}
+
+export interface ReportingThresholdProgressItem {
+  angkatan: number;
+  tercapai: number;
+  target: number;
+  memenuhi: boolean;
+}
+
 export interface ReportingMabaSummary {
   totalMaba: number;
   memenuhiMingguIni: number;
   belumMemenuhi: number;
-  komposisiLengkap: number;
+  thresholdLengkap: number;
+  totalTargetThreshold: number;
 }
 
 export interface ReportingMabaRow {
@@ -21,14 +34,17 @@ export interface ReportingMabaRow {
   email: string;
   noKontak: string | null;
   totalTtdSah: number;
+  totalTargetThreshold: number;
   mingguTercapai: number;
   mingguTarget: number;
   memenuhiMinggu: boolean;
-  memenuhiKomposisi: boolean;
+  memenuhiThreshold: boolean;
+  thresholdProgress: ReportingThresholdProgressItem[];
 }
 
 export interface ReportingMabaResponse {
   minggu: ReportingMingguBrief | null;
+  thresholds: ReportingThresholdBrief[];
   summary: ReportingMabaSummary;
   items: ReportingMabaRow[];
 }
@@ -36,13 +52,12 @@ export interface ReportingMabaResponse {
 export interface ReportingMabaFilterParams {
   mingguId?: number;
   memenuhiMinggu?: boolean;
-  memenuhiKomposisi?: boolean;
+  memenuhiThreshold?: boolean;
   search?: string;
 }
 
-export interface ReportingMabaKomposisiItem {
-  kelompokId: number;
-  namaKelompok: string;
+export interface ReportingMabaThresholdDetailItem {
+  angkatan: number;
   tercapai: number;
   target: number;
   kekurangan: number;
@@ -50,13 +65,15 @@ export interface ReportingMabaKomposisiItem {
 }
 
 export interface ReportingMabaRiwayatItem {
-  permintaanId: number;
+  id: number;
+  pertemuanId: number;
   mingguId: number;
   nomorMinggu: number;
   warga: {
     id: number;
     nimNrp: string;
     nama: string;
+    angkatan: number | null;
     kelompok: {
       id: number;
       namaKelompok: string;
@@ -80,11 +97,12 @@ export interface ReportingMabaDetailResponse {
   minggu: ReportingMingguBrief | null;
   ringkasan: {
     totalTtdSah: number;
+    totalTargetThreshold: number;
     mingguTercapai: number;
     mingguTarget: number;
     memenuhiMinggu: boolean;
-    memenuhiKomposisi: boolean;
+    memenuhiThreshold: boolean;
   };
-  komposisi: ReportingMabaKomposisiItem[];
+  thresholdAngkatan: ReportingMabaThresholdDetailItem[];
   riwayatSelesai: ReportingMabaRiwayatItem[];
 }

@@ -17,9 +17,9 @@ export interface MabaActiveWeekProgress {
   memenuhi: boolean;
 }
 
-export interface MabaKomposisiItem {
-  kelompokId: number;
-  namaKelompok: string;
+export interface MabaThresholdItem {
+  id: number;
+  angkatan: number;
   tercapai: number;
   target: number;
   memenuhi: boolean;
@@ -27,8 +27,9 @@ export interface MabaKomposisiItem {
 
 export interface MabaDashboardData {
   totalTtdSah: number;
+  totalTargetThreshold: number;
   mingguAktif: MabaActiveWeekProgress | null;
-  komposisi: MabaKomposisiItem[];
+  thresholdAngkatan: MabaThresholdItem[];
 }
 
 export interface MabaRiwayatWarga {
@@ -36,6 +37,7 @@ export interface MabaRiwayatWarga {
   nama: string;
   nimNrp: string;
   noKontak: string | null;
+  angkatan?: number | null;
   kelompok: {
     id: number;
     namaKelompok: string;
@@ -44,6 +46,7 @@ export interface MabaRiwayatWarga {
 
 export interface MabaRiwayatTtdItem {
   id: number;
+  pertemuanId?: number;
   mingguId: number;
   nomorMinggu: number;
   waktuPertemuanFinal: string | null;

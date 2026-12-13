@@ -1,9 +1,11 @@
+import { Role } from "@prisma/client";
 import { Router } from "express";
 import { z } from "zod";
 import { AppError, asyncHandler, sendSuccess } from "../lib/http";
 import { blacklistToken, signAccessToken } from "../lib/jwt";
 import { prisma } from "../lib/prisma";
-import { requireAuth } from "../middleware/auth";
+import { assertValidSignatureDataUrl } from "../lib/signature";
+import { requireAuth, requireRole } from "../middleware/auth";
 
 export const authRouter = Router();
 
@@ -29,6 +31,10 @@ const changePasswordSchema = z
     path: ["newPassword"],
   });
 
+const updateSignatureSchema = z.object({
+  ttdDigitalUrl: z.string("Data tanda tangan wajib diisi"),
+});
+
 const COOKIE_MAX_AGE_MS = 7 * 24 * 60 * 60 * 1000;
 
 authRouter.post(
@@ -51,8 +57,16 @@ authRouter.post(
         email: true,
         passwordHash: true,
         role: true,
+        angkatan: true,
         kelompokId: true,
         noKontak: true,
+        savedTtdUrl: true,
+        kelompok: {
+          select: {
+            id: true,
+            namaKelompok: true,
+          },
+        },
       },
     });
 
@@ -85,8 +99,11 @@ authRouter.post(
           nama: user.nama,
           email: user.email,
           role: user.role,
+          angkatan: user.angkatan,
           kelompokId: user.kelompokId,
           noKontak: user.noKontak,
+          savedTtdUrl: user.savedTtdUrl,
+          kelompok: user.kelompok,
         },
       },
       "Login berhasil"
@@ -127,8 +144,10 @@ authRouter.get(
         nama: true,
         email: true,
         role: true,
+        angkatan: true,
         kelompokId: true,
         noKontak: true,
+        savedTtdUrl: true,
         kelompok: {
           select: {
             id: true,
@@ -180,5 +199,47 @@ authRouter.patch(
     });
 
     return sendSuccess(res, null, "Password updated");
+  })
+);
+
+// PUT /api/v1/auth/signature (WARGA: simpan/perbarui TTD default)
+authRouter.put(
+  "/signature",
+  requireAuth,
+  requireRole(Role.WARGA),
+  asyncHandler(async (req, res) => {
+    const body = updateSignatureSchema.parse(req.body ?? {});
+    const validSignature = assertValidSignatureDataUrl(body.ttdDigitalUrl, "ttdDigitalUrl");
+    if (!validSignature) {
+      throw new AppError(422, "Tanda tangan tidak boleh kosong", [
+        { field: "ttdDigitalUrl", message: "Silakan gambar tanda tangan terlebih dahulu" },
+      ]);
+    }
+
+    const updated = await prisma.user.update({
+      where: { id: req.user!.id },
+      data: { savedTtdUrl: validSignature },
+      select: {
+        id: true,
+        savedTtdUrl: true,
+      },
+    });
+
+    return sendSuccess(res, updated, "Tanda tangan default berhasil disimpan");
+  })
+);
+
+// DELETE /api/v1/auth/signature (WARGA: hapus TTD tersimpan)
+authRouter.delete(
+  "/signature",
+  requireAuth,
+  requireRole(Role.WARGA),
+  asyncHandler(async (req, res) => {
+    await prisma.user.update({
+      where: { id: req.user!.id },
+      data: { savedTtdUrl: null },
+    });
+
+    return sendSuccess(res, { savedTtdUrl: null }, "Tanda tangan tersimpan berhasil dihapus");
   })
 );

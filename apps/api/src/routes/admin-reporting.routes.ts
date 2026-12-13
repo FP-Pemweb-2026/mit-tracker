@@ -35,15 +35,17 @@ function parseOptionalWargaStatus(raw: unknown): WargaStatusMinggu | undefined {
   if (raw === undefined || raw === null) return undefined;
   const str = String(raw).trim().toUpperCase();
   if (str === "") return undefined;
-  if (str === "OPEN" || str === "FULL" || str === "NOT_OPENED") {
+  if (str === "OPEN" || str === "NOT_AVAILABLE" || str === "NOT_OPENED") {
     return str;
   }
-  throw new AppError(422, "Parameter status harus salah satu dari OPEN, FULL, NOT_OPENED", [
-    { field: "status", message: "Harus OPEN, FULL, atau NOT_OPENED" },
-  ]);
+  throw new AppError(
+    422,
+    "Parameter status harus salah satu dari OPEN, NOT_AVAILABLE, NOT_OPENED",
+    [{ field: "status", message: "Harus OPEN, NOT_AVAILABLE, atau NOT_OPENED" }]
+  );
 }
 
-// GET /api/v1/admin/monitoring/warga?mingguId=&kelompokId=&status=&search=
+// GET /api/v1/admin/monitoring/warga?mingguId=&kelompokId=&angkatan=&status=&search=
 adminReportingRouter.get(
   "/monitoring/warga",
   asyncHandler(async (req, res) => {
@@ -52,15 +54,22 @@ adminReportingRouter.get(
       req.query.kelompokId ?? req.query.kelompok_id,
       "kelompokId"
     );
+    const angkatan = parseOptionalIntQuery(req.query.angkatan, "angkatan");
     const status = parseOptionalWargaStatus(req.query.status ?? req.query.status_buka);
     const search = typeof req.query.search === "string" ? req.query.search : undefined;
 
-    const data = await getMonitoringWarga({ mingguId, kelompokId, status, search });
+    const data = await getMonitoringWarga({
+      mingguId,
+      kelompokId,
+      angkatan,
+      status,
+      search,
+    });
     return sendSuccess(res, data, "OK");
   })
 );
 
-// GET /api/v1/admin/reporting/maba?mingguId=&memenuhiMinggu=&memenuhiKomposisi=&search=
+// GET /api/v1/admin/reporting/maba?mingguId=&memenuhiMinggu=&memenuhiThreshold=&search=
 adminReportingRouter.get(
   "/reporting/maba",
   asyncHandler(async (req, res) => {
@@ -69,16 +78,18 @@ adminReportingRouter.get(
       req.query.memenuhiMinggu ?? req.query.status_mingguan,
       "memenuhiMinggu"
     );
-    const memenuhiKomposisi = parseOptionalBoolQuery(
-      req.query.memenuhiKomposisi ?? req.query.status_komposisi,
-      "memenuhiKomposisi"
+    const memenuhiThreshold = parseOptionalBoolQuery(
+      req.query.memenuhiThreshold ??
+        req.query.memenuhiKomposisi ??
+        req.query.status_threshold,
+      "memenuhiThreshold"
     );
     const search = typeof req.query.search === "string" ? req.query.search : undefined;
 
     const data = await getReportingMaba({
       mingguId,
       memenuhiMinggu,
-      memenuhiKomposisi,
+      memenuhiThreshold,
       search,
     });
     return sendSuccess(res, data, "OK");

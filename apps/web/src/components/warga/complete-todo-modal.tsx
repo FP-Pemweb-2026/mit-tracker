@@ -1,12 +1,20 @@
 "use client";
 
-import { useRef, useState } from "react";
-import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
+import { useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle,
+  CheckCircle2,
+  FileSignature,
+  Loader2,
+  PenLine,
+  Users,
+} from "lucide-react";
 import {
   DigitalSignaturePad,
   type DigitalSignaturePadHandle,
 } from "@/components/shared/digital-signature-pad";
 import { ModalDialog, ModalDialogContent } from "@/components/ui/dialog";
+import { useAuth } from "@/context/auth-context";
 import { isApiError } from "@/lib/api-client";
 import {
   formatMeetingDateLabel,
@@ -31,28 +39,71 @@ export function CompleteTodoModal({
   onOpenChange,
   onConfirmComplete,
 }: CompleteTodoModalProps) {
+  const { user } = useAuth();
   const signaturePadRef = useRef<DigitalSignaturePadHandle | null>(null);
+
+  const hasSavedSig = Boolean(user?.savedTtdUrl);
+  const pendingMabaList = useMemo(() => {
+    const pendingIds = new Set(item.pendingMabaIds ?? []);
+    if (pendingIds.size === 0) return item.pesertaMaba;
+    return item.pesertaMaba.filter((m) => pendingIds.has(m.id));
+  }, [item.pendingMabaIds, item.pesertaMaba]);
+
+  const [selectedMabaIds, setSelectedMabaIds] = useState<number[]>(() =>
+    pendingMabaList.map((m) => m.id),
+  );
+  const [signatureMode, setSignatureMode] = useState<"saved" | "draw">(
+    hasSavedSig ? "saved" : "draw",
+  );
+  const [saveAsDefault, setSaveAsDefault] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
+  function toggleMaba(mabaId: number) {
+    setSelectedMabaIds((prev) =>
+      prev.includes(mabaId)
+        ? prev.filter((id) => id !== mabaId)
+        : [...prev, mabaId],
+    );
+  }
+
   async function handleConfirm() {
+    if (selectedMabaIds.length === 0) {
+      setErrorMessage("Pilih minimal 1 Maba yang akan diberi TTD sah.");
+      return;
+    }
+
     setSubmitting(true);
     setErrorMessage(null);
 
-    // Returns undefined when untouched/cleared so we never send a blank white PNG
-    const ttdDigitalUrl = signaturePadRef.current?.exportPngDataUrl();
-
     try {
-      await onConfirmComplete(
-        item.id,
-        ttdDigitalUrl ? { ttdDigitalUrl } : {},
-      );
+      let payload: CompleteTodoPayload = {
+        mabaIds: selectedMabaIds,
+      };
+
+      if (signatureMode === "saved" && hasSavedSig) {
+        payload = {
+          mabaIds: selectedMabaIds,
+          useSavedSignature: true,
+        };
+      } else {
+        const exported = signaturePadRef.current?.exportPngDataUrl() ?? null;
+        payload = {
+          mabaIds: selectedMabaIds,
+          useSavedSignature: false,
+          ttdDigitalUrl: exported,
+          saveAsDefault: exported ? saveAsDefault : false,
+        };
+      }
+
+      await onConfirmComplete(item.id, payload);
       onOpenChange(false);
     } catch (error) {
-      const msg = isApiError(error)
-        ? error.message
-        : "Gagal mengonfirmasi pertemuan selesai.";
-      setErrorMessage(msg);
+      setErrorMessage(
+        isApiError(error)
+          ? error.message
+          : "Gagal mengonfirmasi pertemuan selesai.",
+      );
     } finally {
       setSubmitting(false);
     }
@@ -69,61 +120,189 @@ export function CompleteTodoModal({
       }}
     >
       <ModalDialogContent
-        title="KONFIRMASI SELESAI / TTD SAH"
-        description={`Verifikasi kehadiran untuk ${item.maba.nama}`}
-        className="max-w-[520px]"
+        title="KONFIRMASI SELESAI & TTD SAH"
+        description={`Minggu ${item.minggu.nomorMinggu} · ${dateLabel}`}
+        className="max-w-[540px]"
         bodyClassName="space-y-4"
       >
-        <div className="flex items-start gap-3">
-          <div
-            style={{
-              background: "var(--done-soft)",
-              color: "var(--done)",
-            }}
-            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-[10px]"
-          >
-            <CheckCircle2 className="h-5 w-5" />
-          </div>
-          <div className="space-y-1">
-            <p className="text-sm font-bold text-[var(--text-primary)]">
-              Tandai pertemuan dengan {item.maba.nama} selesai?
-            </p>
-            <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
-              Pastikan kamu benar-benar sudah bertemu dengan maba ini. Aksi ini
-              hanya mengonfirmasi{" "}
-              <strong className="text-[var(--text-primary)]">
-                1 maba terpilih
-              </strong>{" "}
-              menjadi{" "}
-              <strong style={{ color: "var(--done)" }}>
-                Selesai (TTD Sah)
-              </strong>
-              .
-            </p>
-          </div>
-        </div>
-
-        {/* Target Maba Summary */}
         <div
           style={{
             background: "var(--card-soft-bg)",
             borderColor: "var(--border-soft)",
           }}
-          className="space-y-1 rounded-[12px] border p-3 text-xs"
+          className="space-y-1.5 rounded-[12px] border p-3.5 text-xs"
         >
-          <p className="font-bold text-[var(--text-primary)]">
-            {item.maba.nama}{" "}
-            <span className="font-mono font-semibold text-[var(--sky-deep)]">
-              ({item.maba.nimNrp})
-            </span>
-          </p>
-          <p className="font-mono text-[11px] font-semibold text-[var(--text-secondary)]">
+          <p className="font-semibold text-[var(--text-primary)]">
             {dateLabel} · {timeRange}
           </p>
-          {item.lokasiFinal?.trim() && (
+          {(item.lokasiFinal?.trim() || item.lokasiUsulan?.trim()) && (
             <p className="text-[var(--text-secondary)]">
-              Lokasi: {item.lokasiFinal}
+              Lokasi: {item.lokasiFinal?.trim() || item.lokasiUsulan?.trim()}
             </p>
+          )}
+        </div>
+
+        {/* Pilih Maba yang diberi TTD */}
+        <div className="space-y-2">
+          <div className="flex items-center justify-between gap-2">
+            <span className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+              <Users className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
+              <span>
+                Pilih Maba Diberi TTD ({selectedMabaIds.length}/
+                {pendingMabaList.length})
+              </span>
+            </span>
+
+            {pendingMabaList.length > 1 && (
+              <div className="flex gap-1.5">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setSelectedMabaIds(pendingMabaList.map((m) => m.id))
+                  }
+                  className="vec-btn px-2 py-0.5 font-mono text-[10px] font-bold"
+                >
+                  Semua
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setSelectedMabaIds([])}
+                  className="vec-btn px-2 py-0.5 font-mono text-[10px] font-bold"
+                >
+                  Kosongkan
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid max-h-36 grid-cols-1 gap-1.5 overflow-y-auto sm:grid-cols-2">
+            {pendingMabaList.map((m) => {
+              const checked = selectedMabaIds.includes(m.id);
+              return (
+                <label
+                  key={m.id}
+                  style={{
+                    background: checked
+                      ? "var(--done-soft)"
+                      : "var(--subcard-bg)",
+                    borderColor: checked
+                      ? "var(--done)"
+                      : "var(--border-soft)",
+                  }}
+                  className="flex cursor-pointer items-center gap-2 rounded-[10px] border px-2.5 py-2 text-xs"
+                >
+                  <input
+                    type="checkbox"
+                    checked={checked}
+                    disabled={submitting}
+                    onChange={() => toggleMaba(m.id)}
+                    className="h-4 w-4 accent-[var(--done)]"
+                  />
+                  <div className="min-w-0">
+                    <p className="truncate font-bold text-[var(--text-primary)]">
+                      {m.nama}
+                    </p>
+                    <p className="font-mono text-[10px] text-[var(--text-secondary)]">
+                      {m.nimNrp}
+                    </p>
+                  </div>
+                </label>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Mode TTD Digital (Auto-save / Pakai Tersimpan) */}
+        <div className="space-y-2.5">
+          {hasSavedSig && (
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setSignatureMode("saved")}
+                style={
+                  signatureMode === "saved"
+                    ? {
+                        background: "var(--sky-pale)",
+                        borderColor: "var(--sky-deep)",
+                        color: "var(--sky-deep)",
+                      }
+                    : {
+                        background: "var(--subcard-bg)",
+                        borderColor: "var(--border-soft)",
+                        color: "var(--text-secondary)",
+                      }
+                }
+                className="flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border-2 px-3 py-2 font-mono text-xs font-bold"
+              >
+                <FileSignature className="h-3.5 w-3.5" />
+                <span>Pakai TTD Tersimpan</span>
+              </button>
+
+              <button
+                type="button"
+                disabled={submitting}
+                onClick={() => setSignatureMode("draw")}
+                style={
+                  signatureMode === "draw"
+                    ? {
+                        background: "var(--sky-pale)",
+                        borderColor: "var(--sky-deep)",
+                        color: "var(--sky-deep)",
+                      }
+                    : {
+                        background: "var(--subcard-bg)",
+                        borderColor: "var(--border-soft)",
+                        color: "var(--text-secondary)",
+                      }
+                }
+                className="flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] border-2 px-3 py-2 font-mono text-xs font-bold"
+              >
+                <PenLine className="h-3.5 w-3.5" />
+                <span>Gambar TTD Baru</span>
+              </button>
+            </div>
+          )}
+
+          {signatureMode === "saved" && user?.savedTtdUrl ? (
+            <div
+              style={{
+                background: "#FFFFFF",
+                borderColor: "var(--border-soft)",
+              }}
+              className="flex flex-col items-center justify-center gap-2 rounded-[12px] border p-3"
+            >
+              {/* eslint-disable-next-line @next/next/no-img-element */}
+              <img
+                src={user.savedTtdUrl}
+                alt="Tanda tangan digital tersimpan"
+                className="max-h-28 w-auto object-contain"
+              />
+              <span className="font-mono text-[10.5px] font-semibold text-[var(--done)]">
+                Siap pakai TTD tersimpan · 1 klik selesai
+              </span>
+            </div>
+          ) : (
+            <div className="space-y-2">
+              <DigitalSignaturePad
+                ref={signaturePadRef}
+                id={`warga-ttd-canvas-${item.id}`}
+                disabled={submitting}
+              />
+              <label className="flex cursor-pointer items-center gap-2 text-xs text-[var(--text-secondary)]">
+                <input
+                  type="checkbox"
+                  checked={saveAsDefault}
+                  disabled={submitting}
+                  onChange={(e) => setSaveAsDefault(e.target.checked)}
+                  className="h-4 w-4 accent-[var(--sky-deep)]"
+                />
+                <span>
+                  Simpan TTD ini ke profil agar pertemuan berikutnya otomatis 1
+                  klik
+                </span>
+              </label>
+            </div>
           )}
         </div>
 
@@ -142,13 +321,6 @@ export function CompleteTodoModal({
           </div>
         )}
 
-        {/* Reusable Optional Digital Signature Pad */}
-        <DigitalSignaturePad
-          ref={signaturePadRef}
-          id={`warga-ttd-canvas-${item.id}`}
-          disabled={submitting}
-        />
-
         {/* Footer Actions */}
         <div
           style={{ borderColor: "var(--divider)" }}
@@ -164,7 +336,7 @@ export function CompleteTodoModal({
           </button>
           <button
             type="button"
-            disabled={submitting}
+            disabled={submitting || selectedMabaIds.length === 0}
             onClick={() => void handleConfirm()}
             style={{ background: "var(--done)", color: "#FFFFFF" }}
             className="inline-flex cursor-pointer items-center gap-1.5 rounded-[11px] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider shadow-[0_8px_18px_-6px_rgba(59,140,117,0.5)] transition-all hover:brightness-105 disabled:cursor-not-allowed disabled:opacity-55"

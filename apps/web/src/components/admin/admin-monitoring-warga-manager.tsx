@@ -28,8 +28,10 @@ import type {
 const EMPTY_SUMMARY = {
   totalWarga: 0,
   sudahBuka: 0,
+  tidakAvail: 0,
   belumBuka: 0,
   totalSelesai: 0,
+  warnMaxMabaPerWargaMinggu: 12,
 };
 
 function padTwoDigits(value: number): string {
@@ -65,21 +67,21 @@ function getStatusBadgeMeta(status: WargaStatusMinggu): {
   switch (status) {
     case "OPEN":
       return {
-        label: "Buka Jadwal",
+        label: "Avail",
         bg: "var(--done-soft)",
         color: "var(--done)",
         dot: "var(--done)",
       };
-    case "FULL":
+    case "NOT_AVAILABLE":
       return {
-        label: "Penuh",
+        label: "Tidak Avail",
         bg: "var(--pending-soft)",
         color: "var(--pending)",
         dot: "var(--pending)",
       };
     case "NOT_OPENED":
       return {
-        label: "Belum Buka",
+        label: "Belum Set",
         bg: "var(--alert-soft)",
         color: "var(--alert)",
         dot: "var(--alert)",
@@ -106,6 +108,7 @@ export function AdminMonitoringWargaManager() {
   const [selectedKelompokId, setSelectedKelompokId] = useState<
     number | undefined
   >(undefined);
+  const [selectedAngkatan, setSelectedAngkatan] = useState<string>("");
   const [selectedStatus, setSelectedStatus] = useState<WargaStatusMinggu | "">(
     "",
   );
@@ -166,6 +169,7 @@ export function AdminMonitoringWargaManager() {
       JSON.stringify({
         mingguId: selectedMingguId ?? null,
         kelompokId: selectedKelompokId ?? null,
+        angkatan: selectedAngkatan || null,
         status: selectedStatus || null,
         search: debouncedSearch || null,
         reloadNonce,
@@ -173,6 +177,7 @@ export function AdminMonitoringWargaManager() {
     [
       selectedMingguId,
       selectedKelompokId,
+      selectedAngkatan,
       selectedStatus,
       debouncedSearch,
       reloadNonce,
@@ -188,6 +193,7 @@ export function AdminMonitoringWargaManager() {
       .getMonitoring({
         mingguId: selectedMingguId,
         kelompokId: selectedKelompokId,
+        angkatan: selectedAngkatan ? Number(selectedAngkatan) : undefined,
         status: selectedStatus || undefined,
         search: debouncedSearch || undefined,
       })
@@ -215,6 +221,7 @@ export function AdminMonitoringWargaManager() {
     bootstrapDone,
     selectedMingguId,
     selectedKelompokId,
+    selectedAngkatan,
     selectedStatus,
     debouncedSearch,
     currentQueryKey,
@@ -232,12 +239,14 @@ export function AdminMonitoringWargaManager() {
 
   const hasNonDefaultFilter =
     selectedKelompokId !== undefined ||
+    selectedAngkatan !== "" ||
     selectedStatus !== "" ||
     searchInput.trim().length > 0 ||
     (activeMingguId !== undefined && selectedMingguId !== activeMingguId);
 
   function handleResetFilters() {
     setSelectedKelompokId(undefined);
+    setSelectedAngkatan("");
     setSelectedStatus("");
     setSearchInput("");
     setDebouncedSearch("");
@@ -288,8 +297,8 @@ export function AdminMonitoringWargaManager() {
                 Monitoring Keaktifan Warga
               </h1>
               <p className="max-w-2xl text-sm text-[var(--text-secondary)]">
-                Pantau warga yang sudah membuka jadwal MIT, slot penuh, atau
-                belum membuka jadwal pada{" "}
+                Pantau warga yang sudah set status Avail, Tidak Avail, atau
+                belum set ketersediaan pada{" "}
                 <span className="font-semibold text-[var(--text-primary)]">
                   {formatMingguRange(displayedMinggu)}
                 </span>
@@ -350,14 +359,14 @@ export function AdminMonitoringWargaManager() {
               {isLoadingInitial ? "—" : padTwoDigits(summary.sudahBuka)}
             </p>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Warga berstatus Buka Jadwal atau Penuh
+              Warga berstatus Avail pada minggu ini
             </p>
           </div>
 
           <div className="vec-card p-4">
             <div className="flex items-center justify-between gap-2">
               <p className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                Belum Buka
+                Belum Set / Tidak Avail
               </p>
               <XCircle className="h-4 w-4" style={{ color: "var(--alert)" }} />
             </div>
@@ -365,10 +374,13 @@ export function AdminMonitoringWargaManager() {
               style={{ color: "var(--alert)" }}
               className="mt-1.5 text-3xl font-bold tabular-nums"
             >
-              {isLoadingInitial ? "—" : padTwoDigits(summary.belumBuka)}
+              {isLoadingInitial
+                ? "—"
+                : padTwoDigits(summary.belumBuka + summary.tidakAvail)}
             </p>
             <p className="mt-1 text-xs text-[var(--text-muted)]">
-              Perlu diingatkan untuk membuka slot MIT
+              Belum set: {isLoadingInitial ? "—" : summary.belumBuka} · Tidak
+              avail: {isLoadingInitial ? "—" : summary.tidakAvail}
             </p>
           </div>
 
@@ -419,7 +431,7 @@ export function AdminMonitoringWargaManager() {
               )}
             </div>
 
-            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-4">
+            <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2 lg:grid-cols-5">
               {/* Filter Minggu MIT */}
               <label className="space-y-1">
                 <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -470,6 +482,23 @@ export function AdminMonitoringWargaManager() {
                 </select>
               </label>
 
+              {/* Filter Angkatan */}
+              <label className="space-y-1">
+                <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                  Angkatan
+                </span>
+                <input
+                  type="number"
+                  min={2000}
+                  max={2100}
+                  aria-label="Filter Angkatan"
+                  value={selectedAngkatan}
+                  onChange={(e) => setSelectedAngkatan(e.target.value)}
+                  placeholder="Semua (mis. 2023)"
+                  className="mit-input h-9 w-full px-3 text-xs"
+                />
+              </label>
+
               {/* Filter Status Ketersediaan */}
               <label className="space-y-1">
                 <span className="block font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
@@ -486,9 +515,9 @@ export function AdminMonitoringWargaManager() {
                   className="mit-input h-9 w-full px-3 text-xs"
                 >
                   <option value="">Semua Status</option>
-                  <option value="OPEN">Buka Jadwal</option>
-                  <option value="FULL">Penuh</option>
-                  <option value="NOT_OPENED">Belum Buka</option>
+                  <option value="OPEN">Avail</option>
+                  <option value="NOT_AVAILABLE">Tidak Avail</option>
+                  <option value="NOT_OPENED">Belum Set</option>
                 </select>
               </label>
 
@@ -604,9 +633,9 @@ export function AdminMonitoringWargaManager() {
                     className="border-b font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
                   >
                     <th className="px-4 py-3">Warga</th>
+                    <th className="px-4 py-3">Angkatan</th>
                     <th className="px-4 py-3">Kelompok</th>
                     <th className="px-4 py-3">Status Ketersediaan</th>
-                    <th className="px-4 py-3 text-right">Slot</th>
                     <th className="px-4 py-3 text-right">Request Masuk</th>
                     <th className="px-4 py-3 text-right">ACC</th>
                     <th className="px-4 py-3 text-right">Selesai</th>
@@ -634,6 +663,24 @@ export function AdminMonitoringWargaManager() {
                               </>
                             )}
                           </div>
+                        </td>
+
+                        <td className="px-4 py-3.5 text-sm">
+                          {item.angkatan ? (
+                            <span
+                              style={{
+                                background: "var(--pill-bg)",
+                                color: "var(--pill-text)",
+                              }}
+                              className="inline-flex items-center rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold tabular-nums"
+                            >
+                              {item.angkatan}
+                            </span>
+                          ) : (
+                            <span className="font-mono text-xs text-[var(--text-muted)]">
+                              —
+                            </span>
+                          )}
                         </td>
 
                         <td className="px-4 py-3.5 text-sm">
@@ -671,10 +718,6 @@ export function AdminMonitoringWargaManager() {
                           </span>
                         </td>
 
-                        <td className="px-4 py-3.5 text-right font-mono text-sm font-semibold text-[var(--text-secondary)] tabular-nums">
-                          {item.totalSlot}
-                        </td>
-
                         <td className="px-4 py-3.5 text-right font-mono text-sm font-bold text-[var(--text-primary)] tabular-nums">
                           {item.requestMasuk}
                         </td>
@@ -687,7 +730,22 @@ export function AdminMonitoringWargaManager() {
                           style={{ color: "var(--done)" }}
                           className="px-4 py-3.5 text-right font-mono text-sm font-bold tabular-nums"
                         >
-                          {item.totalSelesai}
+                          <div className="inline-flex items-center justify-end gap-1.5">
+                            {item.exceedsWeeklyWarning && (
+                              <span
+                                title={`Melebihi batas saran ${item.warnMaxMabaPerWargaMinggu} Maba/minggu`}
+                                style={{
+                                  background: "var(--pending-soft)",
+                                  color: "var(--pending)",
+                                }}
+                                className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
+                              >
+                                <AlertTriangle className="h-3 w-3" />
+                                <span>&gt;{item.warnMaxMabaPerWargaMinggu}</span>
+                              </span>
+                            )}
+                            <span>{item.totalSelesai}</span>
+                          </div>
                         </td>
                       </tr>
                     );

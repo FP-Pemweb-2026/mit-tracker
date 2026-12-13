@@ -119,13 +119,15 @@ export function buildCassetteWeeks(
   const pendingByWeek = new Map<number, Set<number>>();
   for (const todo of upcomingTodos) {
     const completedSet = completedByWeek.get(todo.mingguId);
-    if (completedSet?.has(todo.warga.id)) continue;
     let set = pendingByWeek.get(todo.mingguId);
     if (!set) {
       set = new Set<number>();
       pendingByWeek.set(todo.mingguId, set);
     }
-    set.add(todo.warga.id);
+    for (const w of todo.pesertaWarga) {
+      if (completedSet?.has(w.id)) continue;
+      set.add(w.id);
+    }
   }
 
   if (mingguList.length > 0) {

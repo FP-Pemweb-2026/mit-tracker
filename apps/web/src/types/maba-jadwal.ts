@@ -1,54 +1,70 @@
-export type MabaSlotStatus =
-  | "AVAILABLE"
-  | "FULL"
-  | "ALREADY_REQUESTED"
-  | "ALREADY_MET";
-
-export type MabaJadwalSortBy = "tanggal" | "kuotaMaks" | "sisaKuota";
-export type SortOrder = "asc" | "desc";
-
 export interface KelompokOption {
   id: number;
   namaKelompok: string;
   deskripsi: string | null;
-  targetMinKomposisi: number;
-  jumlahWarga: number;
 }
 
-export interface MabaJadwalWarga {
+export interface MabaKetersediaanWarga {
   id: number;
   nama: string;
   nimNrp: string;
+  angkatan: number | null;
+  noKontak: string | null;
+  kelompok: { id: number; namaKelompok: string } | null;
+  isFromKelompok: boolean;
+  sudahTtdSah: boolean;
+}
+
+export interface MabaKetersediaanItem {
+  id: number;
+  mingguId: number;
+  minggu: {
+    id: number;
+    nomorMinggu: number;
+    tanggalMulai: string;
+    tanggalSelesai: string;
+  };
   kelompok: {
     id: number;
     namaKelompok: string;
-  } | null;
-}
-
-export interface MabaJadwalSlot {
-  id: number;
-  mingguId: number;
-  tanggal: string; // YYYY-MM-DD
-  jamMulai: string; // HH:mm
-  jamSelesai: string; // HH:mm
-  kuotaMaks: number;
-  terisi: number;
-  sisaKuota: number;
+    kontakPic: string | null;
+    rules: string | null;
+    deskripsi: string | null;
+    pic: { id: number; nama: string; nimNrp: string; noKontak: string | null } | null;
+  };
+  catatanKetersediaan: string | null;
   lokasiDefault: string | null;
-  catatanSlot: string | null;
-  status: "OPEN" | "FULL" | "CLOSED";
-  warga: MabaJadwalWarga;
-  mabaStatus: MabaSlotStatus;
+  gmapsUrlDefault: string | null;
+  wargaAvail: MabaKetersediaanWarga[];
+  angkatanSummary: Array<{ angkatan: number; count: number }>;
+  allWargaMet: boolean;
+  hasPendingRequest: boolean;
+  hasApprovedMeeting: boolean;
 }
 
-export interface MabaJadwalQueryParams {
+export interface MabaKetersediaanResponse {
+  minggu: {
+    id: number;
+    nomorMinggu: number;
+    tanggalMulai: string;
+    tanggalSelesai: string;
+    targetMinWarga: number;
+    isActive: boolean;
+  } | null;
+  items: MabaKetersediaanItem[];
+}
+
+export interface MabaKetersediaanQueryParams {
   mingguId?: number;
+  angkatan?: number;
   kelompokId?: number;
-  tanggal?: string;
   search?: string;
-  onlyAvailable?: boolean;
-  sortBy?: MabaJadwalSortBy;
-  sortOrder?: SortOrder;
-  page?: number;
   limit?: number;
+}
+
+export interface MabaDirectoryItem {
+  id: number;
+  nama: string;
+  nimNrp: string;
+  noKontak: string | null;
 }

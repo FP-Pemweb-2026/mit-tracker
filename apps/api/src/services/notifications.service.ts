@@ -11,7 +11,7 @@ export interface NotificationRecord {
   judul: string;
   pesan: string;
   tipe: NotifikasiTipe;
-  refPermintaanId: number | null;
+  refPertemuanId: number | null;
   isRead: boolean;
   createdAt: Date;
 }
@@ -64,7 +64,7 @@ export interface CreateNotificationInput {
   judul: string;
   pesan: string;
   tipe: NotifikasiTipe;
-  refPermintaanId?: number | null;
+  refPertemuanId?: number | null;
 }
 
 function getUnreadCacheKey(userId: number): string {
@@ -150,14 +150,14 @@ export async function createNotificationSafe(input: CreateNotificationInput): Pr
         judul: input.judul,
         pesan: input.pesan,
         tipe: input.tipe,
-        refPermintaanId: input.refPermintaanId ?? null,
+        refPertemuanId: input.refPertemuanId ?? null,
       },
       select: {
         id: true,
         judul: true,
         pesan: true,
         tipe: true,
-        refPermintaanId: true,
+        refPertemuanId: true,
         isRead: true,
         createdAt: true,
       },
@@ -192,7 +192,7 @@ export async function listUserNotifications(userId: number, limit = 20) {
         judul: true,
         pesan: true,
         tipe: true,
-        refPermintaanId: true,
+        refPertemuanId: true,
         isRead: true,
         createdAt: true,
       },
@@ -244,7 +244,7 @@ export async function markNotificationRead(userId: number, notificationId: numbe
     judul: updated.judul,
     pesan: updated.pesan,
     tipe: updated.tipe,
-    refPermintaanId: updated.refPermintaanId,
+    refPertemuanId: updated.refPertemuanId,
     isRead: updated.isRead,
     createdAt: updated.createdAt,
   };
