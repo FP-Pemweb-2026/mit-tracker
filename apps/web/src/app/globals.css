@@ -565,12 +565,6 @@
 /* File-Folder Tab ("Ujung File") Shell */
 .folder-shell {
   position: relative;
-  filter: drop-shadow(0 20px 34px rgba(32, 48, 64, 0.13));
-}
-[data-theme="dark"] .folder-shell {
-  filter:
-    drop-shadow(0 0 32px rgba(235, 245, 255, 0.055))
-    drop-shadow(0 18px 34px rgba(0, 0, 0, 0.45));
 }
 
 .folder-tab-row {
@@ -618,15 +612,9 @@
 
 .folder-body {
   position: relative;
-  z-index: 1;
   background: var(--folder-surface);
   border: 1px solid var(--folder-border);
   border-radius: 0 20px 20px 20px;
+  box-shadow: var(--shadow-frame);
   transition: background 280ms ease, border-color 280ms ease, box-shadow 280ms ease;
-}
-
-[data-theme="dark"] .folder-body {
-  box-shadow:
-    0 0 24px -10px rgba(255, 255, 255, 0.045),
-    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }

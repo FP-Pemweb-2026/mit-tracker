@@ -240,7 +240,7 @@ export function SlotFormModal({
         <form
           onSubmit={handleSubmit}
           noValidate
-          className="flex-1 space-y-4 overflow-y-auto p-5"
+          className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5"
         >
           {formError && (
             <div
