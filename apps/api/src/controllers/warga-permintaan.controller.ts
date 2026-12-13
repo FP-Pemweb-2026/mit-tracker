@@ -24,6 +24,9 @@ const approvePermintaanSchema = z.object({
     .max(255, "lokasiFinal maksimal 255 karakter"),
   gmapsUrlFinal: z.string().trim().max(500).nullable().optional(),
   catatanWarga: z.string().trim().max(1000).nullable().optional(),
+  wargaIds: z
+    .array(z.number().int("wargaId harus bilangan bulat").positive("wargaId tidak valid"))
+    .optional(),
 });
 
 const rejectPermintaanSchema = z.object({
@@ -35,7 +38,13 @@ const rejectPermintaanSchema = z.object({
 });
 
 const completePermintaanSchema = z.object({
+  mabaIds: z
+    .array(z.number().int("mabaId harus bilangan bulat").positive("mabaId tidak valid"))
+    .optional(),
+  useSavedSignature: z.boolean().optional(),
   ttdDigitalUrl: z.string().trim().nullable().optional(),
+  saveAsDefault: z.boolean().optional(),
+  wargaIdOverride: z.number().int().positive().optional(),
 });
 
 const cancelWargaPermintaanSchema = z.object({

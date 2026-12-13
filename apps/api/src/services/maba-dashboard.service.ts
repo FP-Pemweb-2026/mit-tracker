@@ -1,32 +1,23 @@
-import { PermintaanStatus } from "@prisma/client";
 import { prisma } from "../lib/prisma";
 import { formatIsoDate } from "../routes/minggu.routes";
 
 export async function getMabaDashboard(mabaId: number) {
-  const [activeMinggu, kelompokList, completedRows] = await Promise.all([
+  const [activeMinggu, thresholds, ttdRows] = await Promise.all([
     prisma.mingguMit.findFirst({
       where: { isActive: true },
       orderBy: [{ nomorMinggu: "desc" }],
     }),
-    prisma.kelompokWarga.findMany({
-      orderBy: [{ namaKelompok: "asc" }],
-      select: {
-        id: true,
-        namaKelompok: true,
-        targetMinKomposisi: true,
-      },
+    prisma.thresholdAngkatan.findMany({
+      orderBy: [{ angkatan: "asc" }],
     }),
-    prisma.permintaanMit.findMany({
-      where: {
-        mabaId,
-        status: PermintaanStatus.COMPLETED,
-      },
+    prisma.ttdPertemuan.findMany({
+      where: { mabaId },
       select: {
         wargaId: true,
         mingguId: true,
         warga: {
           select: {
-            kelompokId: true,
+            angkatan: true,
           },
         },
       },
@@ -35,21 +26,21 @@ export async function getMabaDashboard(mabaId: number) {
 
   const allWargaIds = new Set<number>();
   const activeMingguWargaIds = new Set<number>();
-  const kelompokWargaIds = new Map<number, Set<number>>();
+  const angkatanWargaIds = new Map<number, Set<number>>();
 
-  for (const row of completedRows) {
+  for (const row of ttdRows) {
     allWargaIds.add(row.wargaId);
 
     if (activeMinggu && row.mingguId === activeMinggu.id) {
       activeMingguWargaIds.add(row.wargaId);
     }
 
-    const kId = row.warga.kelompokId;
-    if (kId !== null) {
-      let set = kelompokWargaIds.get(kId);
+    const angkatan = row.warga.angkatan;
+    if (angkatan !== null) {
+      let set = angkatanWargaIds.get(angkatan);
       if (!set) {
         set = new Set<number>();
-        kelompokWargaIds.set(kId, set);
+        angkatanWargaIds.set(angkatan, set);
       }
       set.add(row.wargaId);
     }
@@ -67,42 +58,50 @@ export async function getMabaDashboard(mabaId: number) {
       }
     : null;
 
-  const komposisi = kelompokList.map((k) => {
-    const tercapai = kelompokWargaIds.get(k.id)?.size ?? 0;
+  const thresholdAngkatan = thresholds.map((t) => {
+    const tercapai = angkatanWargaIds.get(t.angkatan)?.size ?? 0;
     return {
-      kelompokId: k.id,
-      namaKelompok: k.namaKelompok,
+      id: t.id,
+      angkatan: t.angkatan,
       tercapai,
-      target: k.targetMinKomposisi,
-      memenuhi: tercapai >= k.targetMinKomposisi,
+      target: t.targetMinWarga,
+      memenuhi: tercapai >= t.targetMinWarga,
     };
   });
 
+  const totalTargetThreshold = thresholds.reduce(
+    (sum, item) => sum + item.targetMinWarga,
+    0
+  );
+
   return {
     totalTtdSah: allWargaIds.size,
+    totalTargetThreshold,
     mingguAktif,
-    komposisi,
+    thresholdAngkatan,
   };
 }
 
 export async function getMabaRiwayatTtd(mabaId: number) {
-  const rows = await prisma.permintaanMit.findMany({
-    where: {
-      mabaId,
-      status: PermintaanStatus.COMPLETED,
-    },
-    orderBy: [{ completedAt: "desc" }, { id: "desc" }],
+  const rows = await prisma.ttdPertemuan.findMany({
+    where: { mabaId },
+    orderBy: [{ signedAt: "desc" }, { id: "desc" }],
     select: {
       id: true,
+      pertemuanId: true,
       mingguId: true,
-      waktuPertemuanFinal: true,
-      lokasiFinal: true,
-      gmapsUrlFinal: true,
-      completedAt: true,
       ttdDigitalUrl: true,
+      signedAt: true,
       minggu: {
         select: {
           nomorMinggu: true,
+        },
+      },
+      pertemuan: {
+        select: {
+          waktuPertemuanFinal: true,
+          lokasiFinal: true,
+          gmapsUrlFinal: true,
         },
       },
       warga: {
@@ -110,6 +109,7 @@ export async function getMabaRiwayatTtd(mabaId: number) {
           id: true,
           nama: true,
           nimNrp: true,
+          angkatan: true,
           noKontak: true,
           kelompok: {
             select: {
@@ -124,12 +124,13 @@ export async function getMabaRiwayatTtd(mabaId: number) {
 
   return rows.map((row) => ({
     id: row.id,
+    pertemuanId: row.pertemuanId,
     mingguId: row.mingguId,
     nomorMinggu: row.minggu.nomorMinggu,
-    waktuPertemuanFinal: row.waktuPertemuanFinal,
-    lokasiFinal: row.lokasiFinal,
-    gmapsUrlFinal: row.gmapsUrlFinal,
-    completedAt: row.completedAt,
+    waktuPertemuanFinal: row.pertemuan.waktuPertemuanFinal,
+    lokasiFinal: row.pertemuan.lokasiFinal,
+    gmapsUrlFinal: row.pertemuan.gmapsUrlFinal,
+    completedAt: row.signedAt,
     ttdDigitalUrl: row.ttdDigitalUrl,
     warga: row.warga,
   }));

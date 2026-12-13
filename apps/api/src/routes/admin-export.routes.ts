@@ -44,20 +44,22 @@ function parseOptionalWargaStatus(raw: unknown): WargaStatusMinggu | undefined {
   if (raw === undefined || raw === null) return undefined;
   const str = String(raw).trim().toUpperCase();
   if (str === "") return undefined;
-  if (str === "OPEN" || str === "FULL" || str === "NOT_OPENED") return str;
-  throw new AppError(422, "Parameter status harus OPEN, FULL, atau NOT_OPENED", [
-    { field: "status", message: "Harus OPEN, FULL, atau NOT_OPENED" },
-  ]);
+  if (str === "OPEN" || str === "NOT_AVAILABLE" || str === "NOT_OPENED") return str;
+  throw new AppError(
+    422,
+    "Parameter status harus OPEN, NOT_AVAILABLE, atau NOT_OPENED",
+    [{ field: "status", message: "Harus OPEN, NOT_AVAILABLE, atau NOT_OPENED" }]
+  );
 }
 
 function mapStatusWargaLabel(status: WargaStatusMinggu): string {
   switch (status) {
     case "OPEN":
-      return "Sudah Buka";
-    case "FULL":
-      return "Penuh";
+      return "Avail";
+    case "NOT_AVAILABLE":
+      return "Tidak Avail";
     case "NOT_OPENED":
-      return "Belum Buka";
+      return "Belum Set";
   }
 }
 
@@ -70,9 +72,9 @@ adminExportRouter.get(
       req.query.memenuhiMinggu ?? req.query.status_mingguan,
       "memenuhiMinggu"
     );
-    const memenuhiKomposisi = parseOptionalBoolQuery(
-      req.query.memenuhiKomposisi ?? req.query.status_komposisi,
-      "memenuhiKomposisi"
+    const memenuhiThreshold = parseOptionalBoolQuery(
+      req.query.memenuhiThreshold ?? req.query.memenuhiKomposisi,
+      "memenuhiThreshold"
     );
     const search = typeof req.query.search === "string" ? req.query.search : undefined;
     const format = parseFormat(req.query.format);
@@ -80,9 +82,13 @@ adminExportRouter.get(
     const report = await getReportingMaba({
       mingguId,
       memenuhiMinggu,
-      memenuhiKomposisi,
+      memenuhiThreshold,
       search,
     });
+
+    const angkatanHeaders = report.thresholds.map(
+      (t) => `Angkatan ${t.angkatan} (Target ${t.targetMinWarga})`
+    );
 
     const headers = [
       "NIM/NRP",
@@ -90,10 +96,12 @@ adminExportRouter.get(
       "Email",
       "No Kontak",
       "Total TTD Sah",
+      "Target Total Threshold",
       "Capaian Minggu",
       "Target Minggu",
       "Status Target Mingguan",
-      "Status Komposisi Kelompok",
+      "Status Threshold Angkatan",
+      ...angkatanHeaders,
     ];
 
     const rows = report.items.map((item) => [
@@ -102,10 +110,12 @@ adminExportRouter.get(
       item.email,
       item.noKontak ?? "-",
       item.totalTtdSah,
+      item.totalTargetThreshold,
       item.mingguTercapai,
       item.mingguTarget,
       item.memenuhiMinggu ? "Memenuhi" : "Belum Memenuhi",
-      item.memenuhiKomposisi ? "Lengkap" : "Belum Lengkap",
+      item.memenuhiThreshold ? "Lengkap" : "Belum Lengkap",
+      ...item.thresholdProgress.map((tp) => `${tp.tercapai}/${tp.target}`),
     ]);
 
     const suffix = report.minggu ? `-minggu-${report.minggu.nomorMinggu}` : "";
@@ -133,7 +143,7 @@ adminExportRouter.get(
   })
 );
 
-// GET /api/v1/admin/export/warga?mingguId=1&kelompokId=&format=csv
+// GET /api/v1/admin/export/warga?mingguId=1&kelompokId=&angkatan=&format=csv
 adminExportRouter.get(
   "/warga",
   asyncHandler(async (req, res) => {
@@ -142,6 +152,7 @@ adminExportRouter.get(
       req.query.kelompokId ?? req.query.kelompok_id,
       "kelompokId"
     );
+    const angkatan = parseOptionalIntQuery(req.query.angkatan, "angkatan");
     const status = parseOptionalWargaStatus(req.query.status ?? req.query.status_buka);
     const search = typeof req.query.search === "string" ? req.query.search : undefined;
     const format = parseFormat(req.query.format);
@@ -149,6 +160,7 @@ adminExportRouter.get(
     const monitoring = await getMonitoringWarga({
       mingguId,
       kelompokId,
+      angkatan,
       status,
       search,
     });
@@ -156,25 +168,27 @@ adminExportRouter.get(
     const headers = [
       "NIM/NRP",
       "Nama Warga",
+      "Angkatan",
       "Kelompok Warga",
       "No Kontak",
       "Status Minggu",
-      "Total Slot",
       "Request Masuk",
       "Total ACC",
       "Total Selesai (TTD Sah)",
+      "Melebihi Batas Mingguan",
     ];
 
     const rows = monitoring.items.map((item) => [
       item.nimNrp,
       item.nama,
+      item.angkatan ?? "-",
       item.kelompok?.namaKelompok ?? "Belum Diatur",
       item.noKontak ?? "-",
       mapStatusWargaLabel(item.statusMinggu),
-      item.totalSlot,
       item.requestMasuk,
       item.totalAcc,
       item.totalSelesai,
+      item.exceedsWeeklyWarning ? "Ya (Warning)" : "Tidak",
     ]);
 
     const suffix = monitoring.minggu ? `-minggu-${monitoring.minggu.nomorMinggu}` : "";

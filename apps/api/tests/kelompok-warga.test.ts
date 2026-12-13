@@ -41,7 +41,7 @@ afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-describe("Kelompok Warga API (#5)", () => {
+describe("Kelompok Warga API (v2.1 cross-angkatan + PIC + rules)", () => {
   it("allows any authenticated role to list kelompok-warga and blocks non-admin from mutations", async () => {
     const listRes = await fetch(`${baseUrl}/api/v1/kelompok-warga`, {
       headers: { Authorization: `Bearer ${mabaToken}` },
@@ -51,6 +51,7 @@ describe("Kelompok Warga API (#5)", () => {
     expect(listBody.success).toBe(true);
     expect(listBody.data.length).toBeGreaterThanOrEqual(3);
     expect(typeof listBody.data[0].jumlahWarga).toBe("number");
+    expect(Array.isArray(listBody.data[0].anggota)).toBe(true);
 
     const createAsMaba = await fetch(`${baseUrl}/api/v1/admin/kelompok-warga`, {
       method: "POST",
@@ -58,33 +59,29 @@ describe("Kelompok Warga API (#5)", () => {
         "Content-Type": "application/json",
         Authorization: `Bearer ${mabaToken}`,
       },
-      body: JSON.stringify({ namaKelompok: "Test Kelompok Forbidden", targetMinKomposisi: 2 }),
+      body: JSON.stringify({ namaKelompok: "Test Kelompok Forbidden" }),
     });
     expect(createAsMaba.status).toBe(403);
   });
 
-  it("validates duplicate case-insensitive names, negative/decimal targets, member mapping, and safe delete", async () => {
-    // Negative target -> 422
-    const negRes = await fetch(`${baseUrl}/api/v1/admin/kelompok-warga`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${adminToken}`,
-      },
-      body: JSON.stringify({ namaKelompok: "Test Kelompok Neg", targetMinKomposisi: -1 }),
-    });
-    expect(negRes.status).toBe(422);
+  it("validates duplicate names, PIC role, member mapping, and safe delete", async () => {
+    const maba = await prisma.user.findUniqueOrThrow({ where: { email: "budi.maba@mit.local" } });
+    const warga = await prisma.user.findUniqueOrThrow({ where: { email: "raka.warga@mit.local" } });
+    const origKelompokId = warga.kelompokId;
 
-    // Decimal target -> 422
-    const decRes = await fetch(`${baseUrl}/api/v1/admin/kelompok-warga`, {
+    // Non-WARGA PIC -> 422
+    const badPicRes = await fetch(`${baseUrl}/api/v1/admin/kelompok-warga`, {
       method: "POST",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${adminToken}`,
       },
-      body: JSON.stringify({ namaKelompok: "Test Kelompok Dec", targetMinKomposisi: 2.5 }),
+      body: JSON.stringify({
+        namaKelompok: "Test Kelompok Bad PIC",
+        picUserId: maba.id,
+      }),
     });
-    expect(decRes.status).toBe(422);
+    expect(badPicRes.status).toBe(422);
 
     // Create -> 201
     const createRes = await fetch(`${baseUrl}/api/v1/admin/kelompok-warga`, {
@@ -96,11 +93,14 @@ describe("Kelompok Warga API (#5)", () => {
       body: JSON.stringify({
         namaKelompok: "Test Kelompok Z",
         deskripsi: "Kelompok uji",
-        targetMinKomposisi: 3,
+        kontakPic: "wa.me/6281234567890",
+        rules: "1. Maksimal jam 22.00 WIB",
       }),
     });
     expect(createRes.status).toBe(201);
     const created = (await createRes.json()).data;
+    expect(created.kontakPic).toBe("wa.me/6281234567890");
+    expect(created.rules).toBe("1. Maksimal jam 22.00 WIB");
 
     // Duplicate case-insensitive + trimmed -> 409
     const dupRes = await fetch(`${baseUrl}/api/v1/admin/kelompok-warga`, {
@@ -111,13 +111,11 @@ describe("Kelompok Warga API (#5)", () => {
       },
       body: JSON.stringify({
         namaKelompok: "  test kelompok z ",
-        targetMinKomposisi: 3,
       }),
     });
     expect(dupRes.status).toBe(409);
 
     // Assign non-WARGA (MABA) -> 422
-    const maba = await prisma.user.findUniqueOrThrow({ where: { email: "budi.maba@mit.local" } });
     const badMemberRes = await fetch(
       `${baseUrl}/api/v1/admin/kelompok-warga/${created.id}/members`,
       {
@@ -132,9 +130,6 @@ describe("Kelompok Warga API (#5)", () => {
     expect(badMemberRes.status).toBe(422);
 
     // Assign valid WARGA, check 409 delete, then restore WARGA & delete -> 200
-    const warga = await prisma.user.findUniqueOrThrow({ where: { email: "raka.warga@mit.local" } });
-    const origKelompokId = warga.kelompokId;
-
     const assignRes = await fetch(
       `${baseUrl}/api/v1/admin/kelompok-warga/${created.id}/members`,
       {
@@ -156,7 +151,7 @@ describe("Kelompok Warga API (#5)", () => {
     });
     expect(delOccupied.status).toBe(409);
 
-    // Restore warga to original kelompok
+    // Restore warga to original kelompok (and restore PIC if Kelompok C)
     if (origKelompokId) {
       await fetch(`${baseUrl}/api/v1/admin/kelompok-warga/${origKelompokId}/members`, {
         method: "PATCH",
@@ -166,19 +161,23 @@ describe("Kelompok Warga API (#5)", () => {
         },
         body: JSON.stringify({ wargaIds: [warga.id], mode: "add" }),
       });
+      await prisma.kelompokWarga.update({
+        where: { id: origKelompokId },
+        data: { picUserId: warga.id },
+      });
     }
 
-    // Update kelompok -> 200
+    // Update kelompok rules -> 200
     const patchRes = await fetch(`${baseUrl}/api/v1/admin/kelompok-warga/${created.id}`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${adminToken}`,
       },
-      body: JSON.stringify({ targetMinKomposisi: 5 }),
+      body: JSON.stringify({ rules: "Aturan diperbarui" }),
     });
     expect(patchRes.status).toBe(200);
-    expect((await patchRes.json()).data.targetMinKomposisi).toBe(5);
+    expect((await patchRes.json()).data.rules).toBe("Aturan diperbarui");
 
     // Delete now empty -> 200
     const delOk = await fetch(`${baseUrl}/api/v1/admin/kelompok-warga/${created.id}`, {

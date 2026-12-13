@@ -20,16 +20,31 @@ const createKelompokSchema = z.object({
     .max(500, "Deskripsi maksimal 500 karakter")
     .optional()
     .nullable(),
-  targetMinKomposisi: z
-    .number("Target minimal komposisi harus berupa angka")
-    .int("Target minimal komposisi harus berupa bilangan bulat")
-    .min(0, "Target minimal komposisi minimal 0"),
+  picUserId: z
+    .number("PIC harus berupa ID user")
+    .int("ID PIC harus bilangan bulat")
+    .positive("ID PIC tidak valid")
+    .optional()
+    .nullable(),
+  kontakPic: z
+    .string()
+    .trim()
+    .max(120, "Kontak PIC maksimal 120 karakter")
+    .optional()
+    .nullable(),
+  rules: z
+    .string()
+    .trim()
+    .max(3000, "Rules kelompok maksimal 3000 karakter")
+    .optional()
+    .nullable(),
 });
 
-const updateKelompokSchema = createKelompokSchema.partial().refine(
-  (data) => Object.keys(data).length > 0,
-  { message: "Minimal satu field harus diisi untuk diperbarui" }
-);
+const updateKelompokSchema = createKelompokSchema
+  .partial()
+  .refine((data) => Object.keys(data).length > 0, {
+    message: "Minimal satu field harus diisi untuk diperbarui",
+  });
 
 const mapMembersSchema = z.object({
   wargaIds: z
@@ -38,27 +53,74 @@ const mapMembersSchema = z.object({
   mode: z.enum(["set", "add"]).optional().default("set"),
 });
 
+const kelompokInclude = {
+  pic: {
+    select: {
+      id: true,
+      nimNrp: true,
+      nama: true,
+      angkatan: true,
+      noKontak: true,
+    },
+  },
+  warga: {
+    where: { role: Role.WARGA },
+    orderBy: [{ angkatan: "asc" as const }, { nama: "asc" as const }],
+    select: {
+      id: true,
+      nimNrp: true,
+      nama: true,
+      angkatan: true,
+      noKontak: true,
+    },
+  },
+  _count: {
+    select: {
+      warga: {
+        where: { role: Role.WARGA },
+      },
+    },
+  },
+};
+
 async function listKelompokWarga() {
   const rows = await prisma.kelompokWarga.findMany({
     orderBy: [{ namaKelompok: "asc" }],
-    include: {
-      _count: {
-        select: {
-          warga: {
-            where: { role: Role.WARGA },
-          },
-        },
-      },
-    },
+    include: kelompokInclude,
   });
 
   return rows.map((k) => ({
     id: k.id,
     namaKelompok: k.namaKelompok,
     deskripsi: k.deskripsi,
-    targetMinKomposisi: k.targetMinKomposisi,
+    picUserId: k.picUserId,
+    kontakPic: k.kontakPic,
+    rules: k.rules,
+    pic: k.pic,
+    anggota: k.warga,
     jumlahWarga: k._count.warga,
   }));
+}
+
+async function resolvePicUserId(
+  picUserId: number | null | undefined
+): Promise<number | null> {
+  if (picUserId === undefined || picUserId === null) return null;
+  const user = await prisma.user.findUnique({
+    where: { id: picUserId },
+    select: { id: true, role: true },
+  });
+  if (!user) {
+    throw new AppError(422, `User PIC dengan ID ${picUserId} tidak ditemukan`, [
+      { field: "picUserId", message: "User PIC tidak ditemukan" },
+    ]);
+  }
+  if (user.role !== Role.WARGA) {
+    throw new AppError(422, "PIC kelompok harus berasal dari akun ber-role WARGA", [
+      { field: "picUserId", message: "Hanya akun WARGA yang dapat menjadi PIC" },
+    ]);
+  }
+  return user.id;
 }
 
 async function assertUniqueNamaKelompok(namaKelompok: string, excludeId?: number) {
@@ -87,7 +149,7 @@ kelompokWargaPublicRouter.get(
   })
 );
 
-// GET /api/v1/admin/kelompok-warga (Auth: ADMIN — alias konsisten dengan AC)
+// GET /api/v1/admin/kelompok-warga (Auth: ADMIN)
 kelompokWargaAdminRouter.get(
   "/",
   requireAuth,
@@ -106,13 +168,17 @@ kelompokWargaAdminRouter.post(
   asyncHandler(async (req, res) => {
     const body = createKelompokSchema.parse(req.body ?? {});
     await assertUniqueNamaKelompok(body.namaKelompok);
+    const picUserId = await resolvePicUserId(body.picUserId);
 
     const created = await prisma.kelompokWarga.create({
       data: {
         namaKelompok: body.namaKelompok,
         deskripsi: body.deskripsi ?? null,
-        targetMinKomposisi: body.targetMinKomposisi,
+        picUserId,
+        kontakPic: body.kontakPic ?? null,
+        rules: body.rules ?? null,
       },
+      include: kelompokInclude,
     });
 
     return sendSuccess(
@@ -121,8 +187,12 @@ kelompokWargaAdminRouter.post(
         id: created.id,
         namaKelompok: created.namaKelompok,
         deskripsi: created.deskripsi,
-        targetMinKomposisi: created.targetMinKomposisi,
-        jumlahWarga: 0,
+        picUserId: created.picUserId,
+        kontakPic: created.kontakPic,
+        rules: created.rules,
+        pic: created.pic,
+        anggota: created.warga,
+        jumlahWarga: created._count.warga,
       },
       "Kelompok warga berhasil dibuat",
       201
@@ -148,24 +218,21 @@ kelompokWargaAdminRouter.patch(
       await assertUniqueNamaKelompok(body.namaKelompok, id);
     }
 
+    let nextPicUserId: number | null | undefined = undefined;
+    if (body.picUserId !== undefined) {
+      nextPicUserId = await resolvePicUserId(body.picUserId);
+    }
+
     const updated = await prisma.kelompokWarga.update({
       where: { id },
       data: {
         ...(body.namaKelompok !== undefined ? { namaKelompok: body.namaKelompok } : {}),
         ...(body.deskripsi !== undefined ? { deskripsi: body.deskripsi } : {}),
-        ...(body.targetMinKomposisi !== undefined
-          ? { targetMinKomposisi: body.targetMinKomposisi }
-          : {}),
+        ...(nextPicUserId !== undefined ? { picUserId: nextPicUserId } : {}),
+        ...(body.kontakPic !== undefined ? { kontakPic: body.kontakPic } : {}),
+        ...(body.rules !== undefined ? { rules: body.rules } : {}),
       },
-      include: {
-        _count: {
-          select: {
-            warga: {
-              where: { role: Role.WARGA },
-            },
-          },
-        },
-      },
+      include: kelompokInclude,
     });
 
     return sendSuccess(
@@ -174,7 +241,11 @@ kelompokWargaAdminRouter.patch(
         id: updated.id,
         namaKelompok: updated.namaKelompok,
         deskripsi: updated.deskripsi,
-        targetMinKomposisi: updated.targetMinKomposisi,
+        picUserId: updated.picUserId,
+        kontakPic: updated.kontakPic,
+        rules: updated.rules,
+        pic: updated.pic,
+        anggota: updated.warga,
         jumlahWarga: updated._count.warga,
       },
       "Kelompok warga berhasil diperbarui"
@@ -278,16 +349,28 @@ kelompokWargaAdminRouter.patch(
           data: { kelompokId: id },
         });
       }
+
+      if (
+        mode === "set" &&
+        kelompok.picUserId !== null &&
+        !uniqueIds.includes(kelompok.picUserId)
+      ) {
+        await tx.kelompokWarga.update({
+          where: { id },
+          data: { picUserId: null },
+        });
+      }
     });
 
     const members = await prisma.user.findMany({
       where: { kelompokId: id, role: Role.WARGA },
-      orderBy: [{ nama: "asc" }],
+      orderBy: [{ angkatan: "asc" }, { nama: "asc" }],
       select: {
         id: true,
         nimNrp: true,
         nama: true,
         email: true,
+        angkatan: true,
         noKontak: true,
       },
     });

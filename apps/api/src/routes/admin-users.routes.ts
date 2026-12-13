@@ -2,6 +2,11 @@ import { Role } from "@prisma/client";
 import { Router, type NextFunction, type Request, type Response } from "express";
 import multer from "multer";
 import { z } from "zod";
+import {
+  MAX_ANGKATAN_YEAR,
+  MIN_ANGKATAN_YEAR,
+  resolveWargaAngkatan,
+} from "../lib/angkatan";
 import { parseCsv } from "../lib/csv";
 import { AppError, asyncHandler, parseIntParam, sendSuccess } from "../lib/http";
 import { prisma } from "../lib/prisma";
@@ -60,6 +65,7 @@ const userSelect = {
   nama: true,
   email: true,
   role: true,
+  angkatan: true,
   kelompokId: true,
   noKontak: true,
   createdAt: true,
@@ -72,6 +78,14 @@ const userSelect = {
 } as const;
 
 const roleSchema = z.enum([Role.ADMIN, Role.WARGA, Role.MABA]);
+
+const angkatanFieldSchema = z
+  .number()
+  .int("Angkatan harus berupa bilangan bulat")
+  .min(MIN_ANGKATAN_YEAR, `Angkatan minimal ${MIN_ANGKATAN_YEAR}`)
+  .max(MAX_ANGKATAN_YEAR, `Angkatan maksimal ${MAX_ANGKATAN_YEAR}`)
+  .nullable()
+  .optional();
 
 const createUserSchema = z.object({
   nimNrp: z.string("NIM/NRP wajib diisi").trim().min(1, "NIM/NRP wajib diisi").max(50),
@@ -86,6 +100,7 @@ const createUserSchema = z.object({
     .min(8, "Password minimal 8 karakter")
     .max(128),
   role: roleSchema,
+  angkatan: angkatanFieldSchema,
   kelompokId: z.number().int().positive().nullable().optional(),
   noKontak: z.string().trim().max(30).nullable().optional(),
 });
@@ -97,6 +112,7 @@ const updateUserSchema = z
     email: z.string().trim().toLowerCase().email("Format email tidak valid").optional(),
     password: z.string().min(8, "Password minimal 8 karakter").max(128).optional(),
     role: roleSchema.optional(),
+    angkatan: angkatanFieldSchema,
     kelompokId: z.number().int().positive().nullable().optional(),
     noKontak: z.string().trim().max(30).nullable().optional(),
   })
@@ -165,7 +181,7 @@ async function resolveAndValidateKelompokId(
   return kelompok.id;
 }
 
-// GET /api/v1/admin/users?role=WARGA&kelompokId=&search=
+// GET /api/v1/admin/users?role=WARGA&kelompokId=&angkatan=&search=
 adminUsersRouter.get(
   "/",
   asyncHandler(async (req, res) => {
@@ -187,12 +203,18 @@ adminUsersRouter.get(
       kelompokIdFilter = parseIntParam(String(rawKelompok), "kelompokId");
     }
 
+    let angkatanFilter: number | undefined;
+    if (typeof req.query.angkatan === "string" && req.query.angkatan.trim() !== "") {
+      angkatanFilter = parseIntParam(req.query.angkatan, "angkatan");
+    }
+
     const search = typeof req.query.search === "string" ? req.query.search.trim() : "";
 
     const users = await prisma.user.findMany({
       where: {
         ...(roleFilter ? { role: roleFilter } : {}),
         ...(kelompokIdFilter !== undefined ? { kelompokId: kelompokIdFilter } : {}),
+        ...(angkatanFilter !== undefined ? { angkatan: angkatanFilter } : {}),
         ...(search
           ? {
               OR: [
@@ -219,6 +241,7 @@ adminUsersRouter.post(
 
     await assertUniqueUserIdentifiers(body.nimNrp, body.email);
     const validKelompokId = await resolveAndValidateKelompokId(body.role, body.kelompokId);
+    const validAngkatan = resolveWargaAngkatan(body.role, body.nimNrp, body.angkatan, true);
 
     const passwordHash = await Bun.password.hash(body.password, {
       algorithm: "bcrypt",
@@ -232,6 +255,7 @@ adminUsersRouter.post(
         email: body.email,
         passwordHash,
         role: body.role,
+        angkatan: validAngkatan,
         kelompokId: validKelompokId,
         noKontak: body.noKontak ?? null,
       },
@@ -280,7 +304,7 @@ adminUsersRouter.post(
         [
           {
             field: "file",
-            message: `Kolom wajib: nim_nrp, nama, email, role, password (opsional: nama_kelompok, no_kontak)`,
+            message: `Kolom wajib: nim_nrp, nama, email, role, password (opsional: angkatan, nama_kelompok, no_kontak)`,
           },
         ]
       );
@@ -291,6 +315,7 @@ adminUsersRouter.post(
       nama: headers.indexOf("nama"),
       email: headers.indexOf("email"),
       role: headers.indexOf("role"),
+      angkatan: headers.indexOf("angkatan"),
       namaKelompok: headers.indexOf("nama_kelompok"),
       noKontak: headers.indexOf("no_kontak"),
       password: headers.indexOf("password"),
@@ -311,7 +336,7 @@ adminUsersRouter.post(
     let imported = 0;
 
     for (let i = 1; i < parsedRows.length; i++) {
-      const rowNum = i + 1; // 1-based including header
+      const rowNum = i + 1;
       const cols = parsedRows[i]!;
       const getCol = (idx: number) => (idx >= 0 ? (cols[idx] ?? "").trim() : "");
 
@@ -319,6 +344,7 @@ adminUsersRouter.post(
       const nama = getCol(colIdx.nama);
       const email = getCol(colIdx.email).toLowerCase();
       const rawRole = getCol(colIdx.role).toUpperCase();
+      const rawAngkatan = getCol(colIdx.angkatan);
       const namaKelompok = getCol(colIdx.namaKelompok);
       const noKontak = getCol(colIdx.noKontak) || null;
       const password = colIdx.password >= 0 ? (cols[colIdx.password] ?? "") : "";
@@ -361,6 +387,35 @@ adminUsersRouter.post(
         continue;
       }
 
+      let parsedAngkatan: number | null = null;
+      if (rawAngkatan !== "") {
+        if (role !== Role.WARGA) {
+          errors.push({
+            row: rowNum,
+            reason: `Kolom angkatan hanya berlaku untuk role WARGA (bukan ${role})`,
+          });
+          continue;
+        }
+        if (!/^\d{4}$/.test(rawAngkatan)) {
+          errors.push({
+            row: rowNum,
+            reason: `Angkatan tidak valid (${rawAngkatan}); harus 4 digit tahun`,
+          });
+          continue;
+        }
+        const yearNum = Number(rawAngkatan);
+        if (yearNum < MIN_ANGKATAN_YEAR || yearNum > MAX_ANGKATAN_YEAR) {
+          errors.push({
+            row: rowNum,
+            reason: `Angkatan harus antara ${MIN_ANGKATAN_YEAR}–${MAX_ANGKATAN_YEAR}`,
+          });
+          continue;
+        }
+        parsedAngkatan = yearNum;
+      } else if (role === Role.WARGA) {
+        parsedAngkatan = resolveWargaAngkatan(role, nimNrp, null, true);
+      }
+
       let kelompokId: number | null = null;
       if (namaKelompok !== "") {
         if (role !== Role.WARGA) {
@@ -394,6 +449,7 @@ adminUsersRouter.post(
             email,
             passwordHash,
             role,
+            angkatan: parsedAngkatan,
             kelompokId,
             noKontak,
           },
@@ -448,6 +504,15 @@ adminUsersRouter.patch(
       nextKelompokId = null;
     }
 
+    let nextAngkatan: number | null | undefined = undefined;
+    if (body.angkatan !== undefined) {
+      nextAngkatan = resolveWargaAngkatan(nextRole, nextNim, body.angkatan, false);
+    } else if (nextRole !== Role.WARGA && existing.angkatan !== null) {
+      nextAngkatan = null;
+    } else if (nextRole === Role.WARGA && existing.role !== Role.WARGA && existing.angkatan === null) {
+      nextAngkatan = resolveWargaAngkatan(nextRole, nextNim, null, true);
+    }
+
     let passwordHash: string | undefined;
     if (body.password !== undefined) {
       passwordHash = await Bun.password.hash(body.password, {
@@ -465,6 +530,7 @@ adminUsersRouter.patch(
         ...(body.role !== undefined ? { role: body.role } : {}),
         ...(body.noKontak !== undefined ? { noKontak: body.noKontak } : {}),
         ...(nextKelompokId !== undefined ? { kelompokId: nextKelompokId } : {}),
+        ...(nextAngkatan !== undefined ? { angkatan: nextAngkatan } : {}),
         ...(passwordHash !== undefined ? { passwordHash } : {}),
       },
       select: userSelect,
@@ -489,10 +555,12 @@ adminUsersRouter.delete(
       include: {
         _count: {
           select: {
-            jadwalKetersediaan: true,
-            permintaanSebagaiMaba: true,
-            permintaanSebagaiWarga: true,
-            permintaanDiajukan: true,
+            ketersediaanDimiliki: true,
+            pertemuanDiajukan: true,
+            pertemuanSebagaiMaba: true,
+            pertemuanSebagaiWarga: true,
+            ttdDiterima: true,
+            ttdDiberikan: true,
           },
         },
       },
@@ -503,15 +571,17 @@ adminUsersRouter.delete(
     }
 
     const totalHistory =
-      existing._count.jadwalKetersediaan +
-      existing._count.permintaanSebagaiMaba +
-      existing._count.permintaanSebagaiWarga +
-      existing._count.permintaanDiajukan;
+      existing._count.ketersediaanDimiliki +
+      existing._count.pertemuanDiajukan +
+      existing._count.pertemuanSebagaiMaba +
+      existing._count.pertemuanSebagaiWarga +
+      existing._count.ttdDiterima +
+      existing._count.ttdDiberikan;
 
     if (totalHistory > 0) {
       throw new AppError(
         409,
-        `Tidak dapat menghapus akun "${existing.nama}" karena sudah memiliki jadwal atau riwayat MIT`
+        `Tidak dapat menghapus akun "${existing.nama}" karena sudah memiliki riwayat ketersediaan atau pertemuan MIT`
       );
     }
 
