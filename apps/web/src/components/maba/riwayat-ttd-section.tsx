@@ -300,10 +300,24 @@ export function RiwayatTtdSection({
                       <button
                         type="button"
                         onClick={() => setPreviewItem(row)}
-                        className="vec-btn inline-flex items-center gap-1.5 px-3 py-1.5 font-mono text-[11px] font-bold"
+                        title={`Lihat pratinjau tanda tangan digital ${row.warga.nama}`}
+                        className="vec-btn inline-flex items-center gap-2 px-2.5 py-1 font-mono text-[11px] font-bold"
                       >
-                        <FileSignature className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
-                        <span>Lihat TTD</span>
+                        <span
+                          style={{ borderColor: "var(--border-soft)" }}
+                          className="flex h-7 w-14 items-center justify-center overflow-hidden rounded-[6px] border bg-white px-1"
+                        >
+                          {/* eslint-disable-next-line @next/next/no-img-element */}
+                          <img
+                            src={sigUrl}
+                            alt={`Pratinjau TTD ${row.warga.nama}`}
+                            className="h-full w-full object-contain"
+                          />
+                        </span>
+                        <span className="inline-flex items-center gap-1">
+                          <FileSignature className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
+                          <span>Lihat TTD</span>
+                        </span>
                       </button>
                     )}
                   </div>

@@ -5,13 +5,13 @@ import { usePathname } from "next/navigation";
 import { useState, type ReactNode } from "react";
 import {
   ArrowUpRight,
-  Bell,
   LogOut,
   Menu,
   Moon,
   Sun,
   X,
 } from "lucide-react";
+import { NotificationBell } from "@/components/layout/notification-bell";
 import { TypingTrackerBadge } from "@/components/layout/typing-tracker-badge";
 import {
   Sheet,
@@ -235,17 +235,8 @@ export function DashboardShell({
             {isDark ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
           </button>
 
-          {/* Notification Bell Slot (Ready for Shared #8 integration) */}
-          {notificationSlot ?? (
-            <button
-              type="button"
-              aria-label="Notifikasi"
-              title="Notifikasi"
-              className="relative flex h-9 w-9 cursor-pointer items-center justify-center rounded-[10px] border border-white/20 bg-white/12 text-white transition-colors hover:bg-white/22"
-            >
-              <Bell className="h-4 w-4" />
-            </button>
-          )}
+          {/* Notification Bell Slot (Shared #8) */}
+          {notificationSlot ?? <NotificationBell />}
 
           {/* Profile Pill */}
           <Link
