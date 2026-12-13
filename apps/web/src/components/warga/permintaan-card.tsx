@@ -5,23 +5,85 @@ import {
   CalendarDays,
   Check,
   Clock,
+  ExternalLink,
   MapPin,
   MessageSquareText,
   Users,
   X,
 } from "lucide-react";
+import { getSafeMapsUrl } from "@/lib/todo-date";
 import { padTwoDigits } from "@/lib/warga-jadwal-validation";
 import {
   formatSlotTanggal,
   formatSubmittedAt,
 } from "@/lib/warga-permintaan-validation";
-import type { WargaPermintaanItem } from "@/types/warga-permintaan";
+import type {
+  PermintaanStatus,
+  WargaPermintaanItem,
+} from "@/types/warga-permintaan";
+
+const FULL_DATETIME_ID = new Intl.DateTimeFormat("id-ID", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+function formatIsoDateTimeWib(raw: string | null): string | null {
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return `${FULL_DATETIME_ID.format(parsed)} WIB`;
+}
+
+function getStatusBadge(status: PermintaanStatus): {
+  label: string;
+  bg: string;
+  color: string;
+} {
+  switch (status) {
+    case "APPROVED":
+      return {
+        label: "Disetujui",
+        bg: "var(--sky-pale)",
+        color: "var(--sky-deep)",
+      };
+    case "REJECTED":
+      return {
+        label: "Ditolak",
+        bg: "var(--alert-soft)",
+        color: "var(--alert)",
+      };
+    case "CANCELLED":
+      return {
+        label: "Dibatalkan",
+        bg: "var(--pill-bg)",
+        color: "var(--text-secondary)",
+      };
+    case "COMPLETED":
+      return {
+        label: "Selesai · TTD",
+        bg: "var(--done-soft)",
+        color: "var(--done)",
+      };
+    case "PENDING":
+    default:
+      return {
+        label: "Menunggu ACC",
+        bg: "var(--pending-soft)",
+        color: "var(--pending-text)",
+      };
+  }
+}
 
 interface PermintaanCardProps {
   item: WargaPermintaanItem;
   index: number;
-  onOpenApprove: (item: WargaPermintaanItem) => void;
-  onOpenReject: (item: WargaPermintaanItem) => void;
+  onOpenApprove?: (item: WargaPermintaanItem) => void;
+  onOpenReject?: (item: WargaPermintaanItem) => void;
 }
 
 export function PermintaanCard({
@@ -36,10 +98,22 @@ export function PermintaanCard({
   const maxWargaLimit = item.aturanWarning?.maxMabaPerWargaMinggu ?? 12;
   const maxJamLimit = item.aturanWarning?.maxJamSelesai ?? "22:00";
 
+  const badge = getStatusBadge(item.status);
+  const isFinalized = item.status === "APPROVED" || item.status === "COMPLETED";
+  const canManage =
+    item.status === "PENDING" &&
+    Boolean(onOpenApprove) &&
+    Boolean(onOpenReject);
+
   const overloadedWarga = item.pesertaWarga.filter(
     (w) => (w.mingguLoad ?? 0) + mabaCount > maxWargaLimit,
   );
   const lateWarning = item.jamSelesaiUsulan.slice(0, 5) > maxJamLimit;
+
+  const finalDateTime = isFinalized
+    ? formatIsoDateTimeWib(item.waktuPertemuanFinal)
+    : null;
+  const finalMapsUrl = isFinalized ? getSafeMapsUrl(item.gmapsUrlFinal) : null;
 
   return (
     <article className="vec-card overflow-hidden p-4 sm:p-5">
@@ -93,13 +167,10 @@ export function PermintaanCard({
           </div>
 
           <span
-            style={{
-              background: "var(--pending-soft)",
-              color: "var(--pending-text)",
-            }}
+            style={{ background: badge.bg, color: badge.color }}
             className="shrink-0 rounded-full px-2.5 py-1 font-mono text-[10.5px] font-bold uppercase tracking-wider"
           >
-            Menunggu ACC
+            {badge.label}
           </span>
         </div>
 
@@ -144,6 +215,41 @@ export function PermintaanCard({
             </p>
           </div>
         </div>
+
+        {/* Jadwal Final (APPROVED / COMPLETED) */}
+        {isFinalized && (finalDateTime || item.lokasiFinal) && (
+          <div
+            style={{ background: "var(--sky-pale)", borderColor: "var(--sky-logo)" }}
+            className="space-y-1 rounded-[13px] border p-3.5 text-xs"
+          >
+            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--sky-deep)]">
+              Jadwal Final
+            </p>
+            {finalDateTime && (
+              <p className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                <Clock className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
+                {finalDateTime}
+              </p>
+            )}
+            {item.lokasiFinal?.trim() && (
+              <p className="flex items-center gap-1.5 text-[var(--text-primary)]">
+                <MapPin className="h-3.5 w-3.5 text-[var(--sky-logo)]" />
+                {item.lokasiFinal}
+                {finalMapsUrl && (
+                  <a
+                    href={finalMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-[var(--sky-deep)] hover:underline"
+                  >
+                    Maps
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </p>
+            )}
+          </div>
+        )}
 
         {/* Daftar Maba & Warga */}
         <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -222,8 +328,29 @@ export function PermintaanCard({
           </div>
         )}
 
-        {/* Soft Warnings (Non-blocking) */}
-        {(overloadedWarga.length > 0 || lateWarning) && (
+        {/* Alasan Penolakan / Pembatalan */}
+        {(item.status === "REJECTED" || item.status === "CANCELLED") &&
+          item.alasanTolakAtauBatal?.trim() && (
+            <div
+              style={{
+                background: "var(--subcard-bg)",
+                borderColor: "var(--border-soft)",
+              }}
+              className="rounded-[11px] border px-3.5 py-2.5 text-xs"
+            >
+              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                {item.status === "REJECTED"
+                  ? "Alasan Penolakan"
+                  : "Alasan Pembatalan"}
+              </p>
+              <p className="mt-0.5 text-[var(--text-primary)]">
+                {item.alasanTolakAtauBatal}
+              </p>
+            </div>
+          )}
+
+        {/* Soft Warnings (Non-blocking) — hanya untuk request PENDING */}
+        {canManage && (overloadedWarga.length > 0 || lateWarning) && (
           <div
             style={{
               background: "var(--pending-soft)",
@@ -252,29 +379,31 @@ export function PermintaanCard({
           </div>
         )}
 
-        {/* Action Buttons */}
-        <div
-          style={{ borderColor: "var(--divider)" }}
-          className="flex flex-wrap items-center justify-end gap-2 border-t pt-3.5"
-        >
-          <button
-            type="button"
-            onClick={() => onOpenReject(item)}
-            className="vec-btn inline-flex items-center gap-1.5 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[var(--alert)]"
+        {/* Action Buttons — hanya untuk request PENDING */}
+        {canManage && (
+          <div
+            style={{ borderColor: "var(--divider)" }}
+            className="flex flex-wrap items-center justify-end gap-2 border-t pt-3.5"
           >
-            <X className="h-3.5 w-3.5" />
-            <span>Tolak</span>
-          </button>
+            <button
+              type="button"
+              onClick={() => onOpenReject?.(item)}
+              className="vec-btn inline-flex items-center gap-1.5 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[var(--alert)]"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>Tolak</span>
+            </button>
 
-          <button
-            type="button"
-            onClick={() => onOpenApprove(item)}
-            className="inline-flex cursor-pointer items-center gap-1.5 rounded-[11px] bg-gradient-to-r from-[#4B6982] to-[#73B0D0] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-[0_8px_18px_-6px_rgba(74,141,179,0.5)] transition-all hover:brightness-105"
-          >
-            <Check className="h-3.5 w-3.5" />
-            <span>ACC &amp; Atur Jadwal</span>
-          </button>
-        </div>
+            <button
+              type="button"
+              onClick={() => onOpenApprove?.(item)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[11px] bg-gradient-to-r from-[#4B6982] to-[#73B0D0] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-[0_8px_18px_-6px_rgba(74,141,179,0.5)] transition-all hover:brightness-105"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>ACC &amp; Atur Jadwal</span>
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );
