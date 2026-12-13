@@ -103,7 +103,26 @@
   --divider: #e5edf3;
   --shadow-frame: 0 22px 46px -18px rgba(44, 61, 77, 0.15), 0 2px 6px rgba(44, 61, 77, 0.04);
   --shadow-card: 0 10px 26px -12px rgba(44, 61, 77, 0.1), 0 1px 2px rgba(44, 61, 77, 0.03);
+  --shadow-ruler: 0 6px 18px -8px rgba(20, 35, 48, 0.13);
+  --cas-shadow: drop-shadow(0 16px 26px rgba(36, 56, 74, 0.22));
   --modal-backdrop: rgba(37, 54, 70, 0.45);
+
+  /* Cassette Vector Tokens — Day Mode (Sky Blue Shell + Crisp White Sticker) */
+  --cas-shell-stroke: #4d85a8;
+  --cas-label-bg: #ffffff;
+  --cas-label-stroke: #bdd3e2;
+  --cas-strip-line: #cfdce7;
+  --cas-strip-text: #34495c;
+  --cas-ink: #243342;
+  --cas-ink-mid: #4b5e6f;
+  --cas-ink-muted: #7c8d9e;
+  --cas-tape-line: #73b0d0;
+  --cas-hub-fill: #f5f9fc;
+  --cas-hub-core: #3f5263;
+  --cas-screw-stroke: #6d8091;
+  --cas-hole-fill: #ecf3f8;
+  --cas-slot-fill: #dde6ee;
+  --cas-bar-fill: #91c0da;
 
   --done: #3b8c75;
   --done-soft: #e7f5f0;
@@ -190,7 +209,7 @@
 
   --folder-surface: #1b212a;
   --folder-tab-fill: #1b212a;
-  --folder-border: rgba(214, 234, 250, 0.1);
+  --folder-border: rgba(230, 242, 255, 0.11);
   --folder-tab-text: #dce8f2;
 
   --card-bg: #222934;
@@ -221,7 +240,31 @@
     0 0 26px -12px rgba(206, 230, 250, 0.13),
     0 14px 28px -14px rgba(0, 0, 0, 0.5),
     inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --shadow-ruler:
+    0 0 24px -10px rgba(206, 230, 250, 0.12),
+    0 8px 20px -10px rgba(0, 0, 0, 0.45),
+    inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  --cas-shadow:
+    drop-shadow(0 0 24px rgba(206, 230, 250, 0.22))
+    drop-shadow(0 16px 26px rgba(4, 8, 13, 0.62));
   --modal-backdrop: rgba(8, 11, 16, 0.72);
+
+  /* Cassette Vector Tokens — Moonlight Mode (Smoked Graphite + Matte Silver Paper + Sky Strip) */
+  --cas-shell-stroke: #7fb4d3;
+  --cas-label-bg: #c8d6e2;
+  --cas-label-stroke: #8ea7bc;
+  --cas-strip-line: #7ea5bf;
+  --cas-strip-text: #15222e;
+  --cas-ink: #1b2733;
+  --cas-ink-mid: #3a4b5c;
+  --cas-ink-muted: #56687a;
+  --cas-tape-line: #86c8ea;
+  --cas-hub-fill: #dce7f0;
+  --cas-hub-core: #1f2933;
+  --cas-screw-stroke: #2a3642;
+  --cas-hole-fill: #8ea5b8;
+  --cas-slot-fill: #72889c;
+  --cas-bar-fill: #86c8ea;
 
   --done: #55c9a8;
   --done-soft: rgba(85, 201, 168, 0.15);
@@ -340,6 +383,36 @@
     opacity: 1;
     transform: scale(1.12);
   }
+}
+
+@keyframes cassette-in-right {
+  0% {
+    opacity: 0.25;
+    transform: translateX(28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes cassette-in-left {
+  0% {
+    opacity: 0.25;
+    transform: translateX(-28px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+.slide-from-right {
+  animation: cassette-in-right 220ms cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.slide-from-left {
+  animation: cassette-in-left 220ms cubic-bezier(0.22, 1, 0.36, 1);
 }
 
 .typing-caret {
@@ -495,7 +568,9 @@
   filter: drop-shadow(0 20px 34px rgba(32, 48, 64, 0.13));
 }
 [data-theme="dark"] .folder-shell {
-  filter: drop-shadow(0 0 26px rgba(206, 230, 250, 0.12)) drop-shadow(0 22px 40px rgba(0, 0, 0, 0.55));
+  filter:
+    drop-shadow(0 0 32px rgba(235, 245, 255, 0.055))
+    drop-shadow(0 18px 34px rgba(0, 0, 0, 0.45));
 }
 
 .folder-tab-row {
@@ -547,5 +622,11 @@
   background: var(--folder-surface);
   border: 1px solid var(--folder-border);
   border-radius: 0 20px 20px 20px;
-  transition: background 280ms ease, border-color 280ms ease;
+  transition: background 280ms ease, border-color 280ms ease, box-shadow 280ms ease;
+}
+
+[data-theme="dark"] .folder-body {
+  box-shadow:
+    0 0 24px -10px rgba(255, 255, 255, 0.045),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }

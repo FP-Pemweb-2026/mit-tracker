@@ -34,12 +34,14 @@ export function TodoReminderCard({
   className,
   refreshKey = 0,
   onCountChange,
+  onItemsChange,
   renderItemActions,
   renderModalActions,
 }: {
   className?: string;
   refreshKey?: number;
   onCountChange?: (count: number) => void;
+  onItemsChange?: (items: TodoItem[]) => void;
   renderItemActions?: (
     item: TodoItem,
     helpers: { refresh: () => Promise<void> },
@@ -69,6 +71,7 @@ export function TodoReminderCard({
         const sorted = sortTodoItems(data);
         setItems(sorted);
         onCountChange?.(sorted.length);
+        onItemsChange?.(sorted);
       } catch (err) {
         const message = isApiError(err)
           ? err.message
@@ -79,7 +82,7 @@ export function TodoReminderCard({
         setRefreshing(false);
       }
     },
-    [onCountChange],
+    [onCountChange, onItemsChange],
   );
 
   useEffect(() => {
@@ -93,6 +96,7 @@ export function TodoReminderCard({
         setItems(sorted);
         setError(null);
         onCountChange?.(sorted.length);
+        onItemsChange?.(sorted);
       } catch (err) {
         if (!active) return;
         const message = isApiError(err)
@@ -112,7 +116,7 @@ export function TodoReminderCard({
     return () => {
       active = false;
     };
-  }, [onCountChange, refreshKey]);
+  }, [onCountChange, onItemsChange, refreshKey]);
 
   const selectedItem = useMemo(
     () => items.find((item) => item.id === selectedId) ?? null,
