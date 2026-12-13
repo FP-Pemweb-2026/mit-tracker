@@ -1,13 +1,11 @@
 "use client";
 
-import { useEffect, useRef, useState, type PointerEvent } from "react";
+import { useRef, useState } from "react";
+import { AlertTriangle, CheckCircle2, Loader2 } from "lucide-react";
 import {
-  AlertTriangle,
-  CheckCircle2,
-  Eraser,
-  Loader2,
-  PenTool,
-} from "lucide-react";
+  DigitalSignaturePad,
+  type DigitalSignaturePadHandle,
+} from "@/components/shared/digital-signature-pad";
 import { ModalDialog, ModalDialogContent } from "@/components/ui/dialog";
 import { isApiError } from "@/lib/api-client";
 import {
@@ -27,97 +25,22 @@ interface CompleteTodoModalProps {
   ) => Promise<void>;
 }
 
-const CANVAS_WIDTH = 440;
-const CANVAS_HEIGHT = 140;
-
 export function CompleteTodoModal({
   item,
   open,
   onOpenChange,
   onConfirmComplete,
 }: CompleteTodoModalProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const isDrawingRef = useRef(false);
-  const [hasStrokes, setHasStrokes] = useState(false);
+  const signaturePadRef = useRef<DigitalSignaturePadHandle | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
-
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const ctx = canvas.getContext("2d");
-    if (!ctx) return;
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    ctx.strokeStyle = "#1E2B37";
-    ctx.lineWidth = 2.5;
-    ctx.lineCap = "round";
-    ctx.lineJoin = "round";
-  }, []);
-
-  function getCanvasCoords(event: PointerEvent<HTMLCanvasElement>) {
-    const canvas = canvasRef.current;
-    if (!canvas) return { x: 0, y: 0 };
-    const rect = canvas.getBoundingClientRect();
-    const scaleX = canvas.width / rect.width;
-    const scaleY = canvas.height / rect.height;
-    return {
-      x: (event.clientX - rect.left) * scaleX,
-      y: (event.clientY - rect.top) * scaleY,
-    };
-  }
-
-  function handlePointerDown(event: PointerEvent<HTMLCanvasElement>) {
-    if (submitting) return;
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-
-    canvas.setPointerCapture(event.pointerId);
-    const { x, y } = getCanvasCoords(event);
-    ctx.beginPath();
-    ctx.moveTo(x, y);
-    ctx.lineTo(x + 0.01, y + 0.01);
-    ctx.stroke();
-    isDrawingRef.current = true;
-    setHasStrokes(true);
-  }
-
-  function handlePointerMove(event: PointerEvent<HTMLCanvasElement>) {
-    if (!isDrawingRef.current || submitting) return;
-    const ctx = canvasRef.current?.getContext("2d");
-    if (!ctx) return;
-    const { x, y } = getCanvasCoords(event);
-    ctx.lineTo(x, y);
-    ctx.stroke();
-  }
-
-  function handlePointerUp(event: PointerEvent<HTMLCanvasElement>) {
-    if (!isDrawingRef.current) return;
-    const canvas = canvasRef.current;
-    if (canvas && canvas.hasPointerCapture(event.pointerId)) {
-      canvas.releasePointerCapture(event.pointerId);
-    }
-    isDrawingRef.current = false;
-  }
-
-  function handleClearCanvas() {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) return;
-    ctx.fillStyle = "#FFFFFF";
-    ctx.fillRect(0, 0, canvas.width, canvas.height);
-    setHasStrokes(false);
-  }
 
   async function handleConfirm() {
     setSubmitting(true);
     setErrorMessage(null);
 
-    let ttdDigitalUrl: string | undefined;
-    if (hasStrokes && canvasRef.current) {
-      ttdDigitalUrl = canvasRef.current.toDataURL("image/png");
-    }
+    // Returns undefined when untouched/cleared so we never send a blank white PNG
+    const ttdDigitalUrl = signaturePadRef.current?.exportPngDataUrl();
 
     try {
       await onConfirmComplete(
@@ -219,56 +142,12 @@ export function CompleteTodoModal({
           </div>
         )}
 
-        {/* Optional Digital Signature Pad */}
-        <div className="space-y-1.5">
-          <div className="flex items-center justify-between gap-2">
-            <label
-              htmlFor="warga-ttd-canvas"
-              className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]"
-            >
-              <PenTool className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
-              <span>
-                Tanda Tangan Digital{" "}
-                <span className="font-normal text-[var(--text-muted)]">
-                  (Opsional)
-                </span>
-              </span>
-            </label>
-
-            <button
-              type="button"
-              disabled={submitting || !hasStrokes}
-              onClick={handleClearCanvas}
-              className="vec-btn inline-flex items-center gap-1 px-2.5 py-1 font-mono text-[10.5px] font-bold uppercase disabled:cursor-not-allowed disabled:opacity-45"
-            >
-              <Eraser className="h-3 w-3" />
-              <span>Bersihkan</span>
-            </button>
-          </div>
-
-          <div
-            style={{ borderColor: "var(--border-strong)" }}
-            className="overflow-hidden rounded-[11px] border bg-white"
-          >
-            <canvas
-              id="warga-ttd-canvas"
-              ref={canvasRef}
-              width={CANVAS_WIDTH}
-              height={CANVAS_HEIGHT}
-              onPointerDown={handlePointerDown}
-              onPointerMove={handlePointerMove}
-              onPointerUp={handlePointerUp}
-              onPointerCancel={handlePointerUp}
-              style={{ touchAction: "none" }}
-              className="block h-[136px] w-full cursor-crosshair bg-white"
-            />
-          </div>
-          <p className="text-[11px] text-[var(--text-muted)]">
-            {hasStrokes
-              ? "Tanda tangan siap dilampirkan sebagai bukti TTD digital."
-              : "Boleh dikosongkan jika hanya ingin konfirmasi selesai tanpa goresan TTD."}
-          </p>
-        </div>
+        {/* Reusable Optional Digital Signature Pad */}
+        <DigitalSignaturePad
+          ref={signaturePadRef}
+          id={`warga-ttd-canvas-${item.id}`}
+          disabled={submitting}
+        />
 
         {/* Footer Actions */}
         <div
