@@ -301,6 +301,24 @@ Default ports:
 - Backend: `http://localhost:4000` (health check: `GET /health`)
 - PostgreSQL: `localhost:5432`
 - Redis: `localhost:6379`
+- Prisma Studio (GUI Database, opsional): `http://localhost:5555`
+
+### Melihat Isi Database via Web (Prisma Studio)
+Setelah container PostgreSQL berjalan (`make deploy-all` atau `make deploy-db`), isi seluruh 12 tabel dapat dilihat langsung di browser menggunakan Prisma Studio:
+
+- **Windows PowerShell:**
+  ```powershell
+  cd apps/api
+  $env:DATABASE_URL="postgresql://postgres:postgres@localhost:5432/app_db?schema=public"
+  bunx prisma studio --port 5555
+  ```
+- **Linux / macOS / WSL:**
+  ```bash
+  cd apps/api && DATABASE_URL="postgresql://postgres:postgres@localhost:5432/app_db?schema=public" bunx prisma studio --port 5555
+  ```
+Lalu buka `http://localhost:5555` di browser.
+
+> **Catatan pengguna WSL2 (Windows):** Pastikan menjalankan `sudo service docker start` di terminal Ubuntu WSL terlebih dahulu, dan biarkan tab terminal WSL tetap terbuka selama aplikasi Docker sedang diakses agar daemon WSL tidak otomatis tidur.
 
 ### Akun Login
 Login pada halaman `http://localhost:3000/login` dapat menggunakan **NIM/NRP** maupun **Email** dengan password default **`password123`**:
@@ -368,54 +386,37 @@ bun test --cwd apps/api           # Jalankan seluruh automated test API (14 test
 
 ## 5. Bukti 3 Skenario Pengujian
 
-> **Catatan:** Lengkapi tangkapan layar bukti pengujian pada folder `docs/screenshots/` di bawah ini setelah menjalankan pengujian di localhost.
-
 ### Skenario 1: Alur Utama Berhasil (End-to-End)
-1. **Warga** login lalu mengatur status ketersediaan minggu aktif menjadi `AVAIL` beserta checklist anggota kelompok dan catatan.
-2. **Maba** login, mencari kelompok/warga yang `AVAIL` pada menu **Cari Warga**, lalu mengajukan request jadwal MIT (status tersimpan `PENDING`).
-3. **Warga** meninjau request masuk, klik **ACC** dengan jadwal final, lokasi, link Google Maps, dan daftar warga hadir (status berubah menjadi `APPROVED` dan otomatis muncul di **Dashboard To-Do** Maba & Warga).
-4. **Warga** melakukan **Konfirmasi Selesai / TTD Sah** memakai Digital Signature Pad (status berubah menjadi `COMPLETED`, `ttd_pertemuan` tercatat atomik, `saved_ttd_url` tersimpan, dan progres Maba langsung bertambah).
+1. **Warga** mengatur status ketersediaan minggu aktif menjadi `AVAIL` beserta checklist anggota kelompok.
+2. **Maba** mencari kelompok/warga yang `AVAIL` pada menu **Cari Warga**, lalu mengajukan request jadwal MIT (status tersimpan `PENDING`).
+3. **Warga** meninjau request masuk dan klik **ACC** dengan jadwal final, lokasi, link Google Maps, serta daftar warga hadir (status berubah menjadi `APPROVED` dan otomatis muncul di **Dashboard To-Do** Maba & Warga).
+4. **Warga** melakukan **Konfirmasi Selesai / TTD Sah** memakai Digital Signature Pad (status berubah menjadi `COMPLETED`, `ttd_pertemuan` tercatat atomik via `prisma.$transaction`, `saved_ttd_url` tersimpan, dan progres Maba langsung bertambah).
 
-<!-- Ganti dengan screenshot bukti uji Skenario 1 -->
-- Bukti UI & Database tersimpan: `docs/screenshots/uji-1-alur-berhasil.png`
+- **Bukti Alur Berhasil & Data Tersimpan:** [uji-1-alur-done.png](./docs/screenshots/uji-1-alur-done.png)
 
 ### Skenario 2: Positive Case & Negative Case
-- **Positive Case:**
-  - Login valid (`200 OK`) dan pengalihan otomatis sesuai role (`Admin`, `Warga`, `Maba`).
-  - Pengajuan request valid pada jadwal `AVAIL`, ACC warga, dan konfirmasi TTD sah berhasil memperbarui status, progres, dan notifikasi real-time (SSE).
-- **Negative Case:**
-  - Login dengan kredensial salah atau akses endpoint tanpa token/role yang sesuai ditolak (`401 Unauthorized` / `403 Forbidden`).
-  - Input tidak valid (misalnya link Google Maps bukan `https://...`, jam selesai <= jam mulai, atau field wajib kosong) ditolak (`400 Bad Request`).
-  - Tindakan ganda atau transisi status ilegal (pengajuan ganda aktif ke ketersediaan sama, TTD ganda dari warga yang sama, atau ACC ulang pertemuan yang sudah `REJECTED`/`COMPLETED`) ditolak (`409 Conflict` / `400 Bad Request`) dan transaksi dibatalkan (rollback).
+- **Positive Case:** Login valid (`200 OK`) dengan redirect otomatis sesuai role, serta pencarian/pengajuan request valid (`200`/`201`) pada jadwal `AVAIL`.
+- **Negative Case:** Login dengan kredensial salah (`401 Unauthorized`), input tidak valid seperti link Google Maps bukan `https://...` (`400 Bad Request`), atau tindakan ganda/status ilegal (`409 Conflict`) ditolak backend dan transaksi dibatalkan (rollback).
 
-<!-- Ganti dengan screenshot bukti uji Skenario 2 -->
-- Bukti Positive Case: `docs/screenshots/uji-2-positive-case.png`
-- Bukti Negative Case (Error UI & Network Tab 400/401/409): `docs/screenshots/uji-2-negative-case.png`
+- **Bukti Positive Case:** [uji-2-positive.png](./docs/screenshots/uji-2-positive.png)
+- **Bukti Negative Case:** [uji-2-negative.png](./docs/screenshots/uji-2-negative.png)
 
-### Skenario 3: Kesesuaian Rekap Dashboard dengan Data & Automated Test
-- Membandingkan angka ringkasan pada **Dashboard Admin** (Monitoring Keaktifan Warga & Reporting Progres Maba) serta **Dashboard Maba** (Progres Mingguan `x/8`, Total TTD Sah, dan Threshold Angkatan) terhadap hasil query langsung pada tabel `users`, `ketersediaan_mingguan`, `pertemuan_mit`, dan `ttd_pertemuan` di PostgreSQL untuk seluruh data yang memenuhi filter.
-- Menjalankan automated integration test suite (`bun test` pada `apps/api/tests/`) yang mencakup 14 modul endpoint dan aturan bisnis.
+### Skenario 3: Kesesuaian Rekap Dashboard dengan Data Database
+- Mencocokkan angka ringkasan pada **Dashboard Admin** (Monitoring Keaktifan Warga & Reporting Progres Maba) dengan data aktual di PostgreSQL / Prisma Studio (`users`, `ketersediaan_mingguan`, `pertemuan_mit`, `ttd_pertemuan`) untuk seluruh data yang memenuhi filter.
 
-<!-- Ganti dengan screenshot bukti uji Skenario 3 -->
-- Bukti Rekap Dashboard vs Data Database: `docs/screenshots/uji-3-dashboard-vs-db.png`
-- Bukti Output `bun test`: `docs/screenshots/uji-3-bun-test.png`
+- **Bukti Rekap Dashboard vs Database:** [uji-3-dashboard-vs-db.png](./docs/screenshots/uji-3-dashboard-vs-db.png)
 
 ---
 
 ## 6. Tangkapan Layar Aplikasi
 
-> Simpan file gambar di folder `docs/screenshots/` sesuai nama file di bawah agar tampil otomatis di GitHub.
-
-| Halaman | Preview |
+| Halaman | Tautan Tangkapan Layar |
 | :--- | :--- |
-| **Halaman Login (Day / Moonlight Mode)** | `docs/screenshots/01-login.png` |
-| **Dashboard Admin - Monitoring Keaktifan Warga** | `docs/screenshots/02-admin-monitoring.png` |
-| **Dashboard Admin - Reporting Progres Maba & Export** | `docs/screenshots/03-admin-reporting.png` |
-| **Admin - Kelompok Warga, Minggu MIT & Aturan Threshold** | `docs/screenshots/04-admin-config.png` |
-| **Halaman Warga - Ketersediaan Mingguan (`AVAIL`)** | `docs/screenshots/05-warga-jadwal.png` |
-| **Halaman Warga - Review Request, Modal ACC & TTD Digital** | `docs/screenshots/06-warga-review-ttd.png` |
-| **Halaman Maba - Dashboard Progres, Threshold & To-Do** | `docs/screenshots/07-maba-dashboard.png` |
-| **Halaman Maba - Cari Warga `AVAIL` & Status Permintaanku** | `docs/screenshots/08-maba-cari-permintaan.png` |
+| **Halaman Login** | [01-login.png](./docs/screenshots/01-login.png) |
+| **Dashboard Admin (Monitoring & Reporting)** | [02-admin.png](./docs/screenshots/02-admin.png) |
+| **Halaman Warga - Ketersediaan Mingguan (`AVAIL`)** | [03-warga-jadwal.png](./docs/screenshots/03-warga-jadwal.png) |
+| **Halaman Warga - Review Request, ACC & TTD Digital** | [04-warga-acc-ttd.png](./docs/screenshots/04-warga-acc-ttd.png) |
+| **Halaman Maba - Dashboard Progres, Threshold & To-Do** | [05-maba-dashboard.png](./docs/screenshots/05-maba-dashboard.png) |
 
 ---
 
