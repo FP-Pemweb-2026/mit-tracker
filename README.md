@@ -53,6 +53,22 @@ Default ports:
 - PostgreSQL: `localhost:5432`
 - Redis: `localhost:6379`
 
+## Seed dan reset database MIT
+
+Letakkan `data-do-not-commit.csv` dan `data-do-not-commit-pic.json` di root proyek. Keduanya berisi data pribadi dan tidak dimasukkan ke Git atau image Docker. File PIC berbentuk objek JSON yang memetakan nama kelompok ke NRP PIC, misalnya `{"Kelompok 1": "NRP_PIC"}`; seluruh Kelompok 1–29 harus memiliki PIC yang merupakan anggota kelompok pada CSV.
+
+Jalankan `bun run --cwd apps/api prisma/seed.ts --validate` dari root proyek untuk memeriksa kedua file tanpa mengubah database. Gunakan `bun run --cwd apps/api db:seed` untuk mengisi atau memperbarui data. Password CSV hanya dipakai untuk pengguna baru. Seeder mempertahankan admin dan password pengguna yang sudah ada, lalu menghapus akun dan kelompok contoh lama. Jika data contoh masih dipakai oleh data lain, operasi dapat gagal dan transaksi akan dibatalkan.
+
+**Reset akan menghapus seluruh isi database tujuan, termasuk pertemuan dan akun yang sudah ada.** Periksa `DATABASE_URL` container dan buat cadangan terlebih dahulu. Setelah versi API ini terpasang di server Docker, jalankan perintah berikut dari direktori server yang berisi kedua file.
+
+```bash
+docker cp data-do-not-commit.csv app-api:/app/data-do-not-commit.csv
+docker cp data-do-not-commit-pic.json app-api:/app/data-do-not-commit-pic.json
+docker exec -w /app/apps/api app-api bun run db:reset
+```
+
+Perintah ini memvalidasi CSV dan semua PIC sebelum reset. Jika validasi berhasil, perintah akan menghapus data, menjalankan migrasi, lalu mengisi ulang database. File yang disalin ke container akan hilang saat container dibuat ulang. Saat file seed tidak tersedia, startup Docker melewati seed otomatis.
+
 ## Docker Deployment Commands
 
 All Dockerfiles and Compose files live under `docker/`. Use `Makefile` to deploy independently per layer or all at once:

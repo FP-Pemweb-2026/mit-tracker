@@ -109,25 +109,25 @@ jobs:
         run: bun install --frozen-lockfile
 
       - name: Generate Prisma Client
-        run: bun --cwd apps/api run db:generate
+        run: bun run --cwd apps/api db:generate
 
       - name: Lint API
-        run: bun --cwd apps/api run lint
+        run: bun run --cwd apps/api lint
 
       - name: Typecheck API
-        run: bun --cwd apps/api run typecheck
+        run: bun run --cwd apps/api typecheck
 
       - name: Build API
-        run: bun --cwd apps/api run build
+        run: bun run --cwd apps/api build
 
       - name: Apply Prisma migrations
         run: cd apps/api && bunx prisma migrate deploy
 
       - name: Seed test database
-        run: bun --cwd apps/api run db:seed
+        run: bun run --cwd apps/api tests/seed-fixtures.ts
 
       - name: Run API tests
-        run: bun --cwd apps/api run test
+        run: bun run --cwd apps/api test
 
   web:
     name: Web Check

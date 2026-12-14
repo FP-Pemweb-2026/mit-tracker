@@ -1,336 +1,137 @@
 import { PrismaClient, Role } from "@prisma/client";
+import { resolve } from "node:path";
+import { parseCsv } from "../src/lib/csv";
+import { inferAngkatanFromNimNrp } from "../src/lib/angkatan";
 
 const prisma = new PrismaClient();
+const root = resolve(import.meta.dir, "../../..");
+const csvPath = resolve(process.env.SEED_CSV_PATH ?? resolve(root, "data-do-not-commit.csv"));
+const picPath = resolve(process.env.SEED_PIC_PATH ?? resolve(root, "data-do-not-commit-pic.json"));
+const dummyNrp = [
+  "5025221001", "5025231001", "5025241001", "5025221002", "5025241002",
+  "5025221003", "5025251001", "5025251002", "5025251003",
+];
+const dummyGroups = ["Kelompok A", "Kelompok B", "Kelompok C"];
 
 async function main() {
-  const defaultPassword = process.env.SEED_DEFAULT_PASSWORD ?? "password123";
-  const passwordHash = await Bun.password.hash(defaultPassword, {
-    algorithm: "bcrypt",
-    cost: 10,
+  const rows = parseCsv(await Bun.file(csvPath).text());
+  const headers = rows.shift()?.map((value) => value.trim().toLowerCase()) ?? [];
+  const required = ["nim_nrp", "nama", "email", "role", "password", "nama_kelompok", "no_kontak"];
+  for (const header of required) {
+    if (!headers.includes(header)) throw new Error(`Kolom CSV tidak ditemukan: ${header}`);
+  }
+  const seenNrp = new Set<string>();
+  const seenEmail = new Set<string>();
+  const users = rows.map((row, index) => {
+    const field = (name: string) => (row[headers.indexOf(name)] ?? "").trim();
+    const nimNrp = field("nim_nrp");
+    const nama = field("nama");
+    const email = field("email").toLowerCase();
+    const role = field("role");
+    const password = row[headers.indexOf("password")] ?? "";
+    const namaKelompok = field("nama_kelompok");
+    const noKontak = field("no_kontak") || null;
+    const angkatan = role === Role.WARGA ? inferAngkatanFromNimNrp(nimNrp) : null;
+    if (!nimNrp || !nama || !email || !password || (role !== Role.WARGA && role !== Role.MABA)) {
+      throw new Error(`Data wajib atau role tidak valid di baris CSV ${index + 2}`);
+    }
+    if (seenNrp.has(nimNrp.toLowerCase()) || seenEmail.has(email)) {
+      throw new Error(`NRP atau email duplikat di baris CSV ${index + 2}`);
+    }
+    if ((role === Role.WARGA && (!angkatan || !/^Kelompok ([1-9]|1\d|2\d)$/.test(namaKelompok))) ||
+        (role === Role.MABA && namaKelompok)) {
+      throw new Error(`Angkatan atau kelompok tidak valid di baris CSV ${index + 2}`);
+    }
+    seenNrp.add(nimNrp.toLowerCase());
+    seenEmail.add(email);
+    return { nimNrp, nama, email, role: role as Role, password, namaKelompok, noKontak, angkatan };
+  });
+  if (!users.length) throw new Error("CSV tidak berisi pengguna");
+  const picByGroup = await Bun.file(picPath).json() as Record<string, string>;
+  for (let n = 1; n <= 29; n++) {
+    const group = `Kelompok ${n}`;
+    if (!users.some((u) => u.nimNrp === picByGroup[group] && u.namaKelompok === group && u.role === Role.WARGA)) {
+      throw new Error(`PIC ${group} belum ada atau tidak sesuai anggota CSV; periksa ${picPath}`);
+    }
+  }
+  if (users.some((u) => dummyNrp.includes(u.nimNrp) || u.nimNrp === "ADMIN001" || u.email === "admin@mit.local")) {
+    throw new Error("CSV berbenturan dengan akun admin atau akun dummy lama");
+  }
+  if (process.argv.includes("--validate")) {
+    console.log(`[seed] Validasi berhasil: ${users.length} pengguna dan 29 PIC.`);
+    return;
+  }
+
+  const passwordHashes = new Map<string, string>();
+  for (const password of new Set(users.map((u) => u.password))) {
+    passwordHashes.set(password, await Bun.password.hash(password, { algorithm: "bcrypt", cost: 10 }));
+  }
+  const adminPasswordHash = await Bun.password.hash(process.env.SEED_DEFAULT_PASSWORD ?? "password123", {
+    algorithm: "bcrypt", cost: 10,
   });
 
-  // 1. Seed Singleton Aturan MIT (Soft Warning Defaults)
-  await prisma.aturanMit.upsert({
-    where: { id: 1 },
-    update: {},
-    create: {
-      id: 1,
-      warnMaxMabaPerForum: 4,
-      warnMaxMabaPerWargaMinggu: 12,
-      warnJamSelesaiMaks: "22:00",
-    },
-  });
-
-  // 2. Seed Threshold Minimal per Angkatan Warga
-  const thresholdSeed = [
-    { angkatan: 2022, targetMinWarga: 4 },
-    { angkatan: 2023, targetMinWarga: 24 },
-    { angkatan: 2024, targetMinWarga: 72 },
-  ];
-
-  for (const t of thresholdSeed) {
-    await prisma.thresholdAngkatan.upsert({
-      where: { angkatan: t.angkatan },
-      update: { targetMinWarga: t.targetMinWarga },
-      create: t,
+  await prisma.$transaction(async (tx) => {
+    await tx.aturanMit.upsert({
+      where: { id: 1 }, update: {},
+      create: { id: 1, warnMaxMabaPerForum: 4, warnMaxMabaPerWargaMinggu: 12, warnJamSelesaiMaks: "22:00" },
     });
-  }
-
-  // 3. Seed Kelompok Warga (Lintas Angkatan + PIC + Rules)
-  const kelompokSeed = [
-    {
-      namaKelompok: "Kelompok A",
-      deskripsi: "Kelompok Warga Lintas Angkatan (2022, 2023, 2024)",
-      kontakPic: "wa.me/6281200000011 (Andi)",
-      rules:
-        "1. Weekdays setelah kuliah selesai (maks. 22.00 WIB)\n2. Area ITS / maks. radius 5 KM dari ITS\n3. Siapkan topik obrolan sebelum bertemu",
-    },
-    {
-      namaKelompok: "Kelompok B",
-      deskripsi: "Kelompok Warga Lintas Angkatan (2022 & 2024)",
-      kontakPic: "wa.me/6281200000012 (Siti)",
-      rules:
-        "1. Konfirmasi minimal H-10 jam sebelum jadwal\n2. Tidak boleh merokok/vape saat forum\n3. Durasi pertemuan minimal 30 menit",
-    },
-    {
-      namaKelompok: "Kelompok C",
-      deskripsi: "Kelompok Warga Lintas Angkatan (2022 & 2024)",
-      kontakPic: "wa.me/6281200000013 (Raka)",
-      rules:
-        "1. Menerima forum santai di Kantin / Perpus ITS\n2. Maksimal keterlambatan 15 menit",
-    },
-  ];
-
-  const kelompokMap = new Map<string, number>();
-  for (const item of kelompokSeed) {
-    const kelompok = await prisma.kelompokWarga.upsert({
-      where: { namaKelompok: item.namaKelompok },
-      update: {
-        deskripsi: item.deskripsi,
-        kontakPic: item.kontakPic,
-        rules: item.rules,
-      },
-      create: item,
-    });
-    kelompokMap.set(kelompok.namaKelompok, kelompok.id);
-  }
-
-  // 4. Seed Users (Admin, Warga Lintas Angkatan, Maba)
-  const usersSeed = [
-    {
-      nimNrp: "ADMIN001",
-      nama: "Admin Panitia MIT",
-      email: "admin@mit.local",
-      role: Role.ADMIN,
-      angkatan: null,
-      kelompokId: null,
-      noKontak: "081200000001",
-    },
-    {
-      nimNrp: "5025221001",
-      nama: "Andi Wijaya",
-      email: "andi.warga@mit.local",
-      role: Role.WARGA,
-      angkatan: 2022,
-      kelompokId: kelompokMap.get("Kelompok A") ?? null,
-      noKontak: "081200000011",
-    },
-    {
-      nimNrp: "5025231001",
-      nama: "Dewi Anggraini",
-      email: "dewi.warga@mit.local",
-      role: Role.WARGA,
-      angkatan: 2023,
-      kelompokId: kelompokMap.get("Kelompok A") ?? null,
-      noKontak: "081200000014",
-    },
-    {
-      nimNrp: "5025241001",
-      nama: "Fajar Hidayat",
-      email: "fajar.warga@mit.local",
-      role: Role.WARGA,
-      angkatan: 2024,
-      kelompokId: kelompokMap.get("Kelompok A") ?? null,
-      noKontak: "081200000015",
-    },
-    {
-      nimNrp: "5025221002",
-      nama: "Siti Rahmawati",
-      email: "siti.warga@mit.local",
-      role: Role.WARGA,
-      angkatan: 2022,
-      kelompokId: kelompokMap.get("Kelompok B") ?? null,
-      noKontak: "081200000012",
-    },
-    {
-      nimNrp: "5025241002",
-      nama: "Nadia Kusuma",
-      email: "nadia.warga@mit.local",
-      role: Role.WARGA,
-      angkatan: 2024,
-      kelompokId: kelompokMap.get("Kelompok B") ?? null,
-      noKontak: "081200000016",
-    },
-    {
-      nimNrp: "5025221003",
-      nama: "Raka Pratama",
-      email: "raka.warga@mit.local",
-      role: Role.WARGA,
-      angkatan: 2022,
-      kelompokId: kelompokMap.get("Kelompok C") ?? null,
-      noKontak: "081200000013",
-    },
-    {
-      nimNrp: "5025251001",
-      nama: "Budi Santoso",
-      email: "budi.maba@mit.local",
-      role: Role.MABA,
-      angkatan: null,
-      kelompokId: null,
-      noKontak: "081200000101",
-    },
-    {
-      nimNrp: "5025251002",
-      nama: "Citra Lestari",
-      email: "citra.maba@mit.local",
-      role: Role.MABA,
-      angkatan: null,
-      kelompokId: null,
-      noKontak: "081200000102",
-    },
-    {
-      nimNrp: "5025251003",
-      nama: "Dimas Nugroho",
-      email: "dimas.maba@mit.local",
-      role: Role.MABA,
-      angkatan: null,
-      kelompokId: null,
-      noKontak: "081200000103",
-    },
-  ];
-
-  const userMap = new Map<string, number>();
-  for (const u of usersSeed) {
-    const user = await prisma.user.upsert({
-      where: { nimNrp: u.nimNrp },
-      update: {
-        nama: u.nama,
-        email: u.email,
-        role: u.role,
-        angkatan: u.angkatan,
-        kelompokId: u.kelompokId,
-        noKontak: u.noKontak,
-      },
-      create: {
-        ...u,
-        passwordHash,
-      },
-    });
-    userMap.set(user.email, user.id);
-  }
-
-  // Assign PIC to each KelompokWarga
-  const picAssignments = [
-    { namaKelompok: "Kelompok A", email: "andi.warga@mit.local" },
-    { namaKelompok: "Kelompok B", email: "siti.warga@mit.local" },
-    { namaKelompok: "Kelompok C", email: "raka.warga@mit.local" },
-  ];
-  for (const p of picAssignments) {
-    const kId = kelompokMap.get(p.namaKelompok);
-    const uId = userMap.get(p.email);
-    if (kId && uId) {
-      await prisma.kelompokWarga.update({
-        where: { id: kId },
-        data: { picUserId: uId },
-      });
+    for (const item of [
+      { angkatan: 2022, targetMinWarga: 4 },
+      { angkatan: 2023, targetMinWarga: 24 },
+      { angkatan: 2024, targetMinWarga: 72 },
+    ]) {
+      await tx.thresholdAngkatan.upsert({ where: { angkatan: item.angkatan }, update: { targetMinWarga: item.targetMinWarga }, create: item });
     }
-  }
-
-  // 5. Seed Minggu MIT (1 minggu aktif, 1 minggu berikutnya)
-  const mingguSeed = [
-    {
-      nomorMinggu: 1,
-      tanggalMulai: new Date("2026-09-01T00:00:00.000Z"),
-      tanggalSelesai: new Date("2026-09-07T00:00:00.000Z"),
-      targetMinWarga: 8,
-      isActive: true,
-    },
-    {
-      nomorMinggu: 2,
-      tanggalMulai: new Date("2026-09-08T00:00:00.000Z"),
-      tanggalSelesai: new Date("2026-09-14T00:00:00.000Z"),
-      targetMinWarga: 8,
-      isActive: false,
-    },
-  ];
-
-  const mingguMap = new Map<number, number>();
-  for (const m of mingguSeed) {
-    const minggu = await prisma.mingguMit.upsert({
-      where: { nomorMinggu: m.nomorMinggu },
-      update: {
-        tanggalMulai: m.tanggalMulai,
-        tanggalSelesai: m.tanggalSelesai,
-        targetMinWarga: m.targetMinWarga,
-        isActive: m.isActive,
-      },
-      create: m,
+    await tx.user.upsert({
+      where: { nimNrp: "ADMIN001" }, update: {},
+      create: { nimNrp: "ADMIN001", nama: "Admin Panitia MIT", email: "admin@mit.local", role: Role.ADMIN, noKontak: "081200000001", passwordHash: adminPasswordHash },
     });
-    mingguMap.set(minggu.nomorMinggu, minggu.id);
-  }
 
-  // 6. Seed Default KetersediaanMingguan on Minggu 1 (Kelompok A & Kelompok B AVAIL)
-  const minggu1Id = mingguMap.get(1);
-  const kelompokAId = kelompokMap.get("Kelompok A");
-  const kelompokBId = kelompokMap.get("Kelompok B");
-  const andiId = userMap.get("andi.warga@mit.local");
-  const sitiId = userMap.get("siti.warga@mit.local");
-
-  if (minggu1Id && kelompokAId && andiId) {
-    const kA = await prisma.ketersediaanMingguan.upsert({
+    // Remove only accounts and groups from the previous example seed.
+    const unexpectedMembers = await tx.user.count({ where: { kelompok: { namaKelompok: { in: dummyGroups } }, nimNrp: { notIn: dummyNrp } } });
+    if (unexpectedMembers) throw new Error("Kelompok contoh berisi anggota lain; pindahkan anggotanya sebelum menjalankan seed");
+    await tx.kelompokWarga.updateMany({ where: { namaKelompok: { in: dummyGroups } }, data: { picUserId: null } });
+    await tx.ketersediaanMingguan.deleteMany({ where: { kelompok: { namaKelompok: { in: dummyGroups } } } });
+    await tx.user.deleteMany({
       where: {
-        kelompokId_mingguId: { kelompokId: kelompokAId, mingguId: minggu1Id },
-      },
-      update: {},
-      create: {
-        kelompokId: kelompokAId,
-        mingguId: minggu1Id,
-        updatedById: andiId,
-        isAvailable: true,
-        catatanKetersediaan: "Tersedia Senin–Jumat pukul 16.00–21.00 WIB setelah jam kuliah.",
-        lokasiDefault: "Kantin Pusat ITS",
-        gmapsUrlDefault: "https://maps.google.com/?q=ITS+Surabaya",
+        nimNrp: { in: dummyNrp },
+        email: { endsWith: "@mit.local" },
+        role: { not: Role.ADMIN },
       },
     });
+    await tx.kelompokWarga.deleteMany({ where: { namaKelompok: { in: dummyGroups } } });
 
-    const anggotaA = await prisma.user.findMany({
-      where: { kelompokId: kelompokAId, role: Role.WARGA },
-      select: { id: true },
-    });
-    for (const member of anggotaA) {
-      await prisma.ketersediaanWarga.upsert({
-        where: {
-          ketersediaanId_wargaId: { ketersediaanId: kA.id, wargaId: member.id },
-        },
-        update: {},
-        create: {
-          ketersediaanId: kA.id,
-          wargaId: member.id,
-          isFromKelompok: true,
-        },
-      });
+    const groups = new Map<string, number>();
+    for (let n = 1; n <= 29; n++) {
+      const namaKelompok = `Kelompok ${n}`;
+      const group = await tx.kelompokWarga.upsert({ where: { namaKelompok }, update: {}, create: { namaKelompok } });
+      groups.set(namaKelompok, group.id);
     }
-  }
-
-  if (minggu1Id && kelompokBId && sitiId) {
-    const kB = await prisma.ketersediaanMingguan.upsert({
-      where: {
-        kelompokId_mingguId: { kelompokId: kelompokBId, mingguId: minggu1Id },
-      },
-      update: {},
-      create: {
-        kelompokId: kelompokBId,
-        mingguId: minggu1Id,
-        updatedById: sitiId,
-        isAvailable: true,
-        catatanKetersediaan: "Weekdays setelah maghrib (18.30–21.30 WIB), Rabu bisa siang.",
-        lokasiDefault: "Perpustakaan Pusat ITS Lt. 2",
-      },
-    });
-
-    const anggotaB = await prisma.user.findMany({
-      where: { kelompokId: kelompokBId, role: Role.WARGA },
-      select: { id: true },
-    });
-    for (const member of anggotaB) {
-      await prisma.ketersediaanWarga.upsert({
-        where: {
-          ketersediaanId_wargaId: { ketersediaanId: kB.id, wargaId: member.id },
-        },
-        update: {},
-        create: {
-          ketersediaanId: kB.id,
-          wargaId: member.id,
-          isFromKelompok: true,
-        },
+    const ids = new Map<string, number>();
+    for (const u of users) {
+      const data = { nama: u.nama, email: u.email, role: u.role, angkatan: u.angkatan, kelompokId: groups.get(u.namaKelompok) ?? null, noKontak: u.noKontak };
+      const user = await tx.user.upsert({
+        where: { nimNrp: u.nimNrp }, update: data,
+        create: { nimNrp: u.nimNrp, ...data, passwordHash: passwordHashes.get(u.password)! },
       });
+      ids.set(u.nimNrp, user.id);
     }
-  }
-
-  console.log("[seed] Seed v2.1 completed successfully.");
-  console.log("[seed] Default accounts (password:", defaultPassword + "):");
-  console.log("  - ADMIN : admin@mit.local (NIM: ADMIN001)");
-  console.log(
-    "  - WARGA : andi.warga@mit.local (2022) / dewi.warga@mit.local (2023) / fajar.warga@mit.local (2024) / siti.warga@mit.local / nadia.warga@mit.local / raka.warga@mit.local"
-  );
-  console.log("  - MABA  : budi.maba@mit.local / citra.maba@mit.local / dimas.maba@mit.local");
+    for (const [name, nrp] of Object.entries(picByGroup)) {
+      if (groups.has(name)) {
+        await tx.kelompokWarga.update({ where: { namaKelompok: name }, data: { picUserId: ids.get(nrp)! } });
+      }
+    }
+    for (const item of [
+      { nomorMinggu: 1, tanggalMulai: new Date("2026-09-01T00:00:00.000Z"), tanggalSelesai: new Date("2026-09-07T00:00:00.000Z"), targetMinWarga: 8, isActive: true },
+      { nomorMinggu: 2, tanggalMulai: new Date("2026-09-08T00:00:00.000Z"), tanggalSelesai: new Date("2026-09-14T00:00:00.000Z"), targetMinWarga: 8, isActive: false },
+    ]) {
+      await tx.mingguMit.upsert({ where: { nomorMinggu: item.nomorMinggu }, update: item, create: item });
+    }
+  }, { timeout: 60000 });
+  console.log(`[seed] Selesai: ${users.length} pengguna dan 29 kelompok.`);
 }
 
-main()
-  .catch((err) => {
-    console.error("[seed] Error:", err);
-    process.exit(1);
-  })
-  .finally(async () => {
-    await prisma.$disconnect();
-  });
+main().catch((error) => {
+  console.error("[seed] Error:", error);
+  process.exitCode = 1;
+}).finally(async () => { await prisma.$disconnect(); });
