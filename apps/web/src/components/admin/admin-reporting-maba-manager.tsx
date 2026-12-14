@@ -16,6 +16,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { AdminExportButtons } from "@/components/admin/admin-export-buttons";
 import { MabaReportingDetailModal } from "@/components/admin/maba-reporting-detail-modal";
 import { CelestialBackdrop } from "@/components/ui/celestial-backdrop";
 import { FolderPageFrame } from "@/components/ui/folder-page-frame";
@@ -227,7 +228,16 @@ export function AdminReportingMabaManager({
             </div>
 
             <div className="flex shrink-0 flex-wrap items-center gap-2">
-              {renderExportActions?.(activeFilters)}
+              {renderExportActions ? (
+                renderExportActions(activeFilters)
+              ) : (
+                <AdminExportButtons
+                  target="maba"
+                  filters={activeFilters}
+                  mingguNomor={activeMinggu?.nomorMinggu}
+                  disabled={loading}
+                />
+              )}
               <button
                 type="button"
                 disabled={refreshing || loading}

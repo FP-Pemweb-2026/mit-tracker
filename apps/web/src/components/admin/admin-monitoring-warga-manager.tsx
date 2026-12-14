@@ -14,6 +14,7 @@ import {
   Users,
   XCircle,
 } from "lucide-react";
+import { AdminExportButtons } from "@/components/admin/admin-export-buttons";
 import { CelestialBackdrop } from "@/components/ui/celestial-backdrop";
 import { FolderPageFrame } from "@/components/ui/folder-page-frame";
 import { adminMonitoringWargaApi } from "@/lib/admin-monitoring-warga-api";
@@ -257,7 +258,7 @@ export function AdminMonitoringWargaManager() {
         <section className="vec-card relative overflow-hidden p-5 sm:p-6">
           <CelestialBackdrop compact />
           <div className="relative z-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="vec-badge font-mono text-[11px] font-bold uppercase tracking-wider">
                   <Activity className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
@@ -297,7 +298,18 @@ export function AdminMonitoringWargaManager() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
+              <AdminExportButtons
+                target="warga"
+                filters={{
+                  mingguId: selectedMingguId,
+                  kelompokId: selectedKelompokId,
+                  status: selectedStatus || undefined,
+                  search: debouncedSearch || undefined,
+                }}
+                mingguNomor={displayedMinggu?.nomorMinggu}
+                disabled={isFetching}
+              />
               <button
                 type="button"
                 disabled={isFetching}
