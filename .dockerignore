@@ -11,6 +11,8 @@
 **/*.log
 **/*.tsbuildinfo
 **/.DS_Store
+data-do-not-commit.csv
+data-do-not-commit-pic.json
 README.md
 Makefile
 docker/

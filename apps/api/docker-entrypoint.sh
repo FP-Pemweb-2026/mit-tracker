@@ -48,7 +48,9 @@ if [ "$MIGRATE_EXIT" -ne 0 ]; then
   fi
 fi
 
-if [ "${AUTO_SEED:-true}" = "true" ]; then
+if [ "${AUTO_SEED:-true}" = "true" ] && [ ! -f /app/data-do-not-commit.csv -o ! -f /app/data-do-not-commit-pic.json ]; then
+  echo "[entrypoint] Seed files are missing; skipping automatic seed. Mount both local seed files to /app to enable it."
+elif [ "${AUTO_SEED:-true}" = "true" ]; then
   if [ "${FORCE_SEED:-false}" = "true" ]; then
     echo "[entrypoint] FORCE_SEED=true — running seed..."
     bun run db:seed
