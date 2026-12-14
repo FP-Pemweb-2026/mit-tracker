@@ -7,661 +7,403 @@ import {
   Clock,
   ExternalLink,
   MapPin,
-  User,
-  UserCheck,
+  MessageSquareText,
   Users,
   X,
 } from "lucide-react";
+import { getSafeMapsUrl } from "@/lib/todo-date";
 import { padTwoDigits } from "@/lib/warga-jadwal-validation";
 import {
   formatSlotTanggal,
   formatSubmittedAt,
-  type PermintaanGroupInfo,
 } from "@/lib/warga-permintaan-validation";
-import type { WargaPermintaanItem } from "@/types/warga-permintaan";
+import type {
+  PermintaanStatus,
+  WargaPermintaanItem,
+} from "@/types/warga-permintaan";
 
-interface SinglePermintaanCardProps {
+const FULL_DATETIME_ID = new Intl.DateTimeFormat("id-ID", {
+  weekday: "short",
+  day: "numeric",
+  month: "short",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+});
+
+function formatIsoDateTimeWib(raw: string | null): string | null {
+  if (!raw) return null;
+  const parsed = new Date(raw);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return `${FULL_DATETIME_ID.format(parsed)} WIB`;
+}
+
+function getStatusBadge(status: PermintaanStatus): {
+  label: string;
+  bg: string;
+  color: string;
+} {
+  switch (status) {
+    case "APPROVED":
+      return {
+        label: "Disetujui",
+        bg: "var(--sky-pale)",
+        color: "var(--sky-deep)",
+      };
+    case "REJECTED":
+      return {
+        label: "Ditolak",
+        bg: "var(--alert-soft)",
+        color: "var(--alert)",
+      };
+    case "CANCELLED":
+      return {
+        label: "Dibatalkan",
+        bg: "var(--pill-bg)",
+        color: "var(--text-secondary)",
+      };
+    case "COMPLETED":
+      return {
+        label: "Selesai · TTD",
+        bg: "var(--done-soft)",
+        color: "var(--done)",
+      };
+    case "PENDING":
+    default:
+      return {
+        label: "Menunggu ACC",
+        bg: "var(--pending-soft)",
+        color: "var(--pending-text)",
+      };
+  }
+}
+
+interface PermintaanCardProps {
   item: WargaPermintaanItem;
   index: number;
-  isSlotFull: boolean;
-  groupInfo?: PermintaanGroupInfo;
-  onOpenApprove: (
-    item: WargaPermintaanItem,
-    groupInfo?: PermintaanGroupInfo,
-  ) => void;
-  onOpenReject: (
-    item: WargaPermintaanItem,
-    groupInfo?: PermintaanGroupInfo,
-  ) => void;
+  onOpenApprove?: (item: WargaPermintaanItem) => void;
+  onOpenReject?: (item: WargaPermintaanItem) => void;
 }
 
-interface GroupPermintaanCardProps {
-  groupInfo: PermintaanGroupInfo;
-  index: number;
-  isSlotFull: boolean;
-  onOpenApprove: (
-    item: WargaPermintaanItem,
-    groupInfo?: PermintaanGroupInfo,
-  ) => void;
-  onOpenReject: (
-    item: WargaPermintaanItem,
-    groupInfo?: PermintaanGroupInfo,
-  ) => void;
-}
-
-function SlotSummaryBox({
-  item,
-  isSlotFull,
-  quotaNeeded,
-  exceedsRemainingQuota,
-}: {
-  item: WargaPermintaanItem;
-  isSlotFull: boolean;
-  quotaNeeded?: number;
-  exceedsRemainingQuota?: boolean;
-}) {
-  const { jadwal } = item;
-  const hasQuotaInfo =
-    typeof jadwal.terisi === "number" && typeof jadwal.kuotaMaks === "number";
-
-  return (
-    <div
-      className="space-y-2 rounded-[13px] border p-3.5"
-      style={{
-        background: "var(--subcard-bg)",
-        borderColor: "var(--border-soft)",
-      }}
-    >
-      <div className="flex flex-wrap items-center justify-between gap-2">
-        <p
-          className="font-mono text-[10.5px] font-bold uppercase tracking-wider"
-          style={{ color: "var(--text-muted)" }}
-        >
-          Slot Yang Dipilih
-        </p>
-
-        <div className="flex flex-wrap items-center gap-2">
-          {typeof quotaNeeded === "number" && quotaNeeded > 1 && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold tabular-nums"
-              style={{
-                background: exceedsRemainingQuota
-                  ? "var(--alert-soft)"
-                  : "var(--sky-pale)",
-                color: exceedsRemainingQuota
-                  ? "var(--alert)"
-                  : "var(--sky-deep)",
-                border: `1px solid ${
-                  exceedsRemainingQuota
-                    ? "var(--alert)"
-                    : "var(--badge-border)"
-                }`,
-              }}
-            >
-              <Users className="h-3 w-3" />
-              <span>Akan memakai {quotaNeeded} kuota</span>
-            </span>
-          )}
-
-          {hasQuotaInfo && (
-            <span
-              className="font-mono text-[11px] font-bold tabular-nums"
-              style={{
-                color: isSlotFull ? "var(--alert)" : "var(--text-secondary)",
-              }}
-            >
-              Terisi {jadwal.terisi}/{jadwal.kuotaMaks}
-              {typeof jadwal.sisaKuota === "number"
-                ? ` · Sisa ${jadwal.sisaKuota}`
-                : ""}
-            </span>
-          )}
-        </div>
-      </div>
-
-      <div
-        className="flex flex-wrap items-center gap-x-4 gap-y-1.5 text-sm font-semibold"
-        style={{ color: "var(--text-primary)" }}
-      >
-        <span className="inline-flex items-center gap-1.5">
-          <CalendarDays
-            className="h-4 w-4 shrink-0"
-            style={{ color: "var(--sky-deep)" }}
-          />
-          <span>{formatSlotTanggal(jadwal.tanggal)}</span>
-        </span>
-        <span
-          className="inline-flex items-center gap-1.5 font-mono text-xs font-bold tabular-nums"
-          style={{ color: "var(--sky-deep)" }}
-        >
-          <Clock className="h-3.5 w-3.5 shrink-0" />
-          <span>
-            {jadwal.jamMulai} – {jadwal.jamSelesai} WIB
-          </span>
-        </span>
-      </div>
-
-      <div
-        className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs"
-        style={{ color: "var(--text-secondary)" }}
-      >
-        <MapPin
-          className="h-3.5 w-3.5 shrink-0"
-          style={{ color: "var(--sky-deep)" }}
-        />
-        <span>
-          {jadwal.lokasiDefault ?? "Lokasi default belum diatur di slot"}
-        </span>
-        {jadwal.gmapsUrlDefault && (
-          <a
-            href={jadwal.gmapsUrlDefault}
-            target="_blank"
-            rel="noopener noreferrer"
-            className="inline-flex items-center gap-1 font-mono text-[11px] font-bold underline underline-offset-2"
-            style={{ color: "var(--sky-deep)" }}
-          >
-            <span>Maps Default</span>
-            <ExternalLink className="h-3 w-3" />
-          </a>
-        )}
-      </div>
-    </div>
-  );
-}
-
-/**
- * Single pending request card (also displays representative tag if it carries a kodeGrup).
- */
 export function PermintaanCard({
   item,
   index,
-  isSlotFull,
-  groupInfo,
   onOpenApprove,
   onOpenReject,
-}: SinglePermintaanCardProps) {
-  const { maba } = item;
+}: PermintaanCardProps) {
+  const leadMaba =
+    item.pesertaMaba.find((m) => m.isPengaju) ?? item.pesertaMaba[0];
+  const mabaCount = item.pesertaMaba.length;
+  const maxWargaLimit = item.aturanWarning?.maxMabaPerWargaMinggu ?? 12;
+  const maxJamLimit = item.aturanWarning?.maxJamSelesai ?? "22:00";
+
+  const badge = getStatusBadge(item.status);
+  const isFinalized = item.status === "APPROVED" || item.status === "COMPLETED";
+  const canManage =
+    item.status === "PENDING" &&
+    Boolean(onOpenApprove) &&
+    Boolean(onOpenReject);
+
+  const overloadedWarga = item.pesertaWarga.filter(
+    (w) => (w.mingguLoad ?? 0) + mabaCount > maxWargaLimit,
+  );
+  const lateWarning = item.jamSelesaiUsulan.slice(0, 5) > maxJamLimit;
+
+  const finalDateTime = isFinalized
+    ? formatIsoDateTimeWib(item.waktuPertemuanFinal)
+    : null;
+  const finalMapsUrl = isFinalized ? getSafeMapsUrl(item.gmapsUrlFinal) : null;
 
   return (
-    <article className="vec-card flex flex-col justify-between gap-4 p-4 sm:p-5 md:flex-row">
-      <div className="min-w-0 flex-1 space-y-3">
-        {/* Top meta row */}
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <div className="flex flex-wrap items-center gap-2">
-            <span
-              className="font-mono text-[11px] font-bold uppercase tracking-wider tabular-nums"
-              style={{ color: "var(--text-muted)" }}
-            >
-              REQ #{padTwoDigits(index + 1)}
-            </span>
-            {item.minggu && (
+    <article className="vec-card overflow-hidden p-4 sm:p-5">
+      <div className="space-y-4">
+        {/* Top Metadata Header */}
+        <div className="flex flex-wrap items-start justify-between gap-2.5">
+          <div className="min-w-0 space-y-1">
+            <div className="flex flex-wrap items-center gap-2">
               <span
-                className="rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase"
-                style={{
-                  background: "var(--pill-bg)",
-                  color: "var(--pill-text)",
-                }}
-              >
-                Minggu {item.minggu.nomorMinggu}
-              </span>
-            )}
-            {item.kodeGrup && (
-              <span
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase"
                 style={{
                   background: "var(--sky-pale)",
                   color: "var(--sky-deep)",
-                  border: "1px solid var(--badge-border)",
                 }}
+                className="rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tabular-nums"
               >
-                <Users className="h-3 w-3" />
-                <span>Grup {item.kodeGrup}</span>
+                REQ #{padTwoDigits(index + 1)} · MINGGU{" "}
+                {padTwoDigits(item.minggu.nomorMinggu)}
               </span>
-            )}
-          </div>
 
-          <div className="flex flex-wrap items-center gap-1.5">
-            {isSlotFull && (
-              <span
-                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase"
-                style={{
-                  background: "var(--alert-soft)",
-                  color: "var(--alert)",
-                }}
-              >
-                <AlertTriangle className="h-3 w-3" />
-                <span>Slot Penuh</span>
-              </span>
-            )}
-            <span
-              className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase"
-              style={{
-                background: "var(--pending-soft)",
-                color: "var(--pending)",
-              }}
-            >
-              <span
-                aria-hidden="true"
-                className="h-1.5 w-1.5 rounded-full"
-                style={{ background: "var(--pending)" }}
-              />
-              Pending
-            </span>
-          </div>
-        </div>
-
-        {/* Maba identity */}
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div>
-            <h3
-              className="text-lg font-bold leading-snug"
-              style={{ color: "var(--text-primary)" }}
-            >
-              {maba.nama}
-            </h3>
-            <p
-              className="mt-0.5 inline-flex items-center gap-1.5 font-mono text-xs font-bold tabular-nums"
-              style={{ color: "var(--sky-deep)" }}
-            >
-              <User className="h-3.5 w-3.5" />
-              <span>{maba.nimNrp}</span>
-            </p>
-          </div>
-          <p
-            className="font-mono text-[11px] tabular-nums"
-            style={{ color: "var(--text-muted)" }}
-          >
-            Masuk: {formatSubmittedAt(item.createdAt)}
-          </p>
-        </div>
-
-        {/* Representative info if submitted by another Maba */}
-        {item.diajukanOleh && item.diajukanOleh.id !== item.mabaId && (
-          <div
-            className="inline-flex flex-wrap items-center gap-1.5 rounded-[10px] border px-3 py-1.5 text-xs"
-            style={{
-              background: "var(--sky-pale)",
-              borderColor: "var(--badge-border)",
-              color: "var(--text-primary)",
-            }}
-          >
-            <UserCheck
-              className="h-3.5 w-3.5 shrink-0"
-              style={{ color: "var(--sky-deep)" }}
-            />
-            <span>
-              Diajukan perwakilan:{" "}
-              <strong>{item.diajukanOleh.nama}</strong>{" "}
-              <span className="font-mono tabular-nums">
-                ({item.diajukanOleh.nimNrp})
-              </span>
-            </span>
-          </div>
-        )}
-
-        <SlotSummaryBox item={item} isSlotFull={isSlotFull} />
-
-        {isSlotFull && (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-[12px] border px-3 py-2 text-xs font-medium"
-            style={{
-              background: "var(--alert-soft)",
-              borderColor: "var(--alert)",
-              color: "var(--alert)",
-            }}
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              Kuota slot ini sudah penuh. ACC tambahan akan ditolak sistem (409)
-              — pertimbangkan untuk menolak atau menambah kuota di menu Jadwal
-              Saya.
-            </span>
-          </div>
-        )}
-
-        {item.catatanMaba && item.catatanMaba.trim().length > 0 && (
-          <div
-            className="rounded-[12px] border px-3.5 py-2.5 text-xs"
-            style={{
-              background: "var(--subcard-bg)",
-              borderColor: "var(--border-soft)",
-              color: "var(--text-primary)",
-            }}
-          >
-            <p
-              className="font-mono text-[10px] font-bold uppercase tracking-wider"
-              style={{ color: "var(--text-muted)" }}
-            >
-              Catatan Maba
-            </p>
-            <p className="mt-0.5 leading-relaxed">{item.catatanMaba}</p>
-          </div>
-        )}
-      </div>
-
-      {/* Action Column */}
-      <div
-        className="flex w-full flex-col justify-center gap-2.5 border-t pt-3.5 md:w-[196px] md:shrink-0 md:border-l md:border-t-0 md:pl-4 md:pt-0"
-        style={{ borderColor: "var(--divider)" }}
-      >
-        <button
-          type="button"
-          onClick={() => onOpenApprove(item, groupInfo)}
-          className="inline-flex w-full cursor-pointer items-center justify-center gap-1.5 rounded-[11px] px-3.5 py-2.5 font-mono text-xs font-bold uppercase tracking-wider text-white transition-opacity hover:opacity-90"
-          style={{ background: "var(--done)" }}
-        >
-          <Check className="h-4 w-4" />
-          <span>ACC / Setujui</span>
-        </button>
-
-        <button
-          type="button"
-          onClick={() => onOpenReject(item, groupInfo)}
-          className="vec-btn inline-flex w-full cursor-pointer items-center justify-center gap-1.5 px-3.5 py-2 font-mono text-xs font-bold uppercase tracking-wider"
-          style={{ color: "var(--alert)" }}
-        >
-          <X className="h-4 w-4" />
-          <span>Tolak</span>
-        </button>
-      </div>
-    </article>
-  );
-}
-
-/**
- * Grouped card for Pengajuan Perwakilan / Kelompok Maba sharing the same `kodeGrup`.
- * Clearly highlights:
- * - Pengaju / Perwakilan badge
- * - Daftar Nama & NRP Maba yang ikut bareng
- * - Jumlah kuota yang akan terpakai
- * - Individual ACC / Tolak action buttons per Maba
- */
-export function GroupPermintaanCard({
-  groupInfo,
-  index,
-  isSlotFull,
-  onOpenApprove,
-  onOpenReject,
-}: GroupPermintaanCardProps) {
-  const primaryItem = groupInfo.members[0]!;
-  const representative = groupInfo.representative;
-
-  return (
-    <article
-      className="vec-card overflow-hidden"
-      style={{
-        borderColor: "var(--badge-border)",
-      }}
-    >
-      {/* Group Header Banner */}
-      <div
-        className="flex flex-wrap items-center justify-between gap-2.5 border-b px-4 py-3 sm:px-5"
-        style={{
-          background: "var(--badge-grad)",
-          borderColor: "var(--border-soft)",
-        }}
-      >
-        <div className="flex flex-wrap items-center gap-2">
-          <span
-            className="font-mono text-[11px] font-bold uppercase tracking-wider tabular-nums"
-            style={{ color: "var(--text-muted)" }}
-          >
-            REQ #{padTwoDigits(index + 1)}
-          </span>
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[11px] font-bold uppercase"
-            style={{
-              background: "var(--sky-deep)",
-              color: "#ffffff",
-            }}
-          >
-            <Users className="h-3 w-3" />
-            <span>Pengajuan Kelompok · {groupInfo.kodeGrup}</span>
-          </span>
-          {primaryItem.minggu && (
-            <span
-              className="rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase"
-              style={{
-                background: "var(--card-bg)",
-                color: "var(--text-secondary)",
-                border: "1px solid var(--border-soft)",
-              }}
-            >
-              Minggu {primaryItem.minggu.nomorMinggu}
-            </span>
-          )}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1.5">
-          {isSlotFull && (
-            <span
-              className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase"
-              style={{
-                background: "var(--alert-soft)",
-                color: "var(--alert)",
-              }}
-            >
-              <AlertTriangle className="h-3 w-3" />
-              <span>Slot Penuh</span>
-            </span>
-          )}
-          <span
-            className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase tabular-nums"
-            style={{
-              background: "var(--pending-soft)",
-              color: "var(--pending)",
-            }}
-          >
-            <span
-              aria-hidden="true"
-              className="h-1.5 w-1.5 rounded-full"
-              style={{ background: "var(--pending)" }}
-            />
-            {groupInfo.quotaNeeded} Pending · Pakai {groupInfo.quotaNeeded} Kuota
-          </span>
-        </div>
-      </div>
-
-      {/* Group Body */}
-      <div className="space-y-4 p-4 sm:p-5">
-        {/* Representative callout + submitted time */}
-        <div className="flex flex-wrap items-start justify-between gap-2">
-          <div className="space-y-1">
-            {representative && (
-              <div className="flex flex-wrap items-center gap-2">
+              {mabaCount > 1 && (
                 <span
-                  className="inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase"
                   style={{
-                    background: "var(--sky-pale)",
-                    color: "var(--sky-deep)",
-                    border: "1px solid var(--badge-border)",
+                    background: "var(--pill-bg)",
+                    color: "var(--pill-text)",
                   }}
+                  className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold"
                 >
-                  <UserCheck className="h-3 w-3" />
-                  <span>
-                    {groupInfo.isExplicitRepresentative
-                      ? "Pengaju / Perwakilan"
-                      : "Perwakilan Grup"}
-                  </span>
+                  <Users className="h-3 w-3" />
+                  <span>Grup {mabaCount} Maba</span>
                 </span>
-                <span
-                  className="text-sm font-bold"
-                  style={{ color: "var(--text-primary)" }}
-                >
-                  {representative.nama}
-                </span>
-                <span
-                  className="font-mono text-xs font-bold tabular-nums"
-                  style={{ color: "var(--sky-deep)" }}
-                >
-                  ({representative.nimNrp})
-                </span>
-              </div>
-            )}
-            <p className="text-xs" style={{ color: "var(--text-secondary)" }}>
-              {groupInfo.quotaNeeded} Maba mengajukan bareng pada slot ini (total{" "}
-              <strong style={{ color: "var(--text-primary)" }}>
-                {groupInfo.quotaNeeded} kuota
-              </strong>{" "}
-              akan terpakai jika seluruh anggota di-ACC).
-            </p>
-          </div>
+              )}
 
-          <p
-            className="font-mono text-[11px] tabular-nums"
-            style={{ color: "var(--text-muted)" }}
-          >
-            Masuk: {formatSubmittedAt(primaryItem.createdAt)}
-          </p>
-        </div>
-
-        {/* Shared slot summary */}
-        <SlotSummaryBox
-          item={primaryItem}
-          isSlotFull={isSlotFull}
-          quotaNeeded={groupInfo.quotaNeeded}
-          exceedsRemainingQuota={groupInfo.exceedsRemainingQuota}
-        />
-
-        {/* Quota alerts */}
-        {isSlotFull ? (
-          <div
-            role="alert"
-            className="flex items-start gap-2 rounded-[12px] border px-3 py-2 text-xs font-medium"
-            style={{
-              background: "var(--alert-soft)",
-              borderColor: "var(--alert)",
-              color: "var(--alert)",
-            }}
-          >
-            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-            <span>
-              Kuota slot ini sudah penuh. ACC tambahan akan ditolak sistem (409)
-              — pertimbangkan untuk menolak atau menambah kuota di menu Jadwal
-              Saya.
-            </span>
-          </div>
-        ) : (
-          groupInfo.exceedsRemainingQuota && (
-            <div
-              role="alert"
-              className="flex items-start gap-2 rounded-[12px] border px-3 py-2 text-xs font-medium"
-              style={{
-                background: "var(--pending-soft)",
-                borderColor: "var(--pending)",
-                color: "var(--text-primary)",
-              }}
-            >
-              <AlertTriangle
-                className="mt-0.5 h-4 w-4 shrink-0"
-                style={{ color: "var(--pending)" }}
-              />
-              <span>
-                Grup ini membutuhkan{" "}
-                <strong>{groupInfo.quotaNeeded} kuota</strong>, melebihi sisa
-                kuota slot saat ini. Kamu dapat memilih sebagian anggota atau
-                menambah kuota slot terlebih dahulu.
+              <span className="font-mono text-[11px] text-[var(--text-muted)]">
+                Diajukan {formatSubmittedAt(item.createdAt)}
               </span>
             </div>
-          )
-        )}
 
-        {/* Member list (Nama & NRP + per-member ACC / Tolak) */}
-        <div className="space-y-2.5">
-          <p
-            className="inline-flex items-center gap-1.5 font-mono text-[11px] font-bold uppercase tracking-wider"
-            style={{ color: "var(--text-muted)" }}
+            <h3 className="text-lg font-bold text-[var(--text-primary)]">
+              {leadMaba
+                ? mabaCount > 1
+                  ? `${leadMaba.nama} (+${mabaCount - 1} Maba lainnya)`
+                  : leadMaba.nama
+                : "Permintaan Pertemuan MIT"}
+            </h3>
+            {leadMaba && (
+              <p className="font-mono text-xs text-[var(--text-secondary)]">
+                Pengaju: {leadMaba.nimNrp}
+                {leadMaba.noKontak ? ` · ${leadMaba.noKontak}` : ""}
+              </p>
+            )}
+          </div>
+
+          <span
+            style={{ background: badge.bg, color: badge.color }}
+            className="shrink-0 rounded-full px-2.5 py-1 font-mono text-[10.5px] font-bold uppercase tracking-wider"
           >
-            <Users className="h-3.5 w-3.5" />
-            <span>
-              Daftar Maba Dalam Grup ({groupInfo.members.length} Orang)
+            {badge.label}
+          </span>
+        </div>
+
+        {/* Usulan Jadwal Box */}
+        <div
+          style={{
+            background: "var(--subcard-bg)",
+            borderColor: "var(--border-soft)",
+          }}
+          className="grid grid-cols-1 gap-3 rounded-[13px] border p-3.5 text-xs sm:grid-cols-3"
+        >
+          <div className="space-y-0.5">
+            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <CalendarDays className="h-3 w-3 text-[var(--sky-deep)]" />
+              <span>Usulan Tanggal</span>
             </span>
-          </p>
+            <p className="font-bold text-[var(--text-primary)]">
+              {formatSlotTanggal(item.tanggalUsulan)}
+            </p>
+          </div>
 
-          <div className="space-y-2">
-            {groupInfo.members.map((member) => {
-              const isRep = representative
-                ? member.mabaId === representative.id
-                : false;
+          <div className="space-y-0.5">
+            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <Clock className="h-3 w-3 text-[var(--sky-deep)]" />
+              <span>Jam Usulan</span>
+            </span>
+            <p className="font-mono font-bold text-[var(--text-primary)]">
+              {item.jamMulaiUsulan.slice(0, 5)} –{" "}
+              {item.jamSelesaiUsulan.slice(0, 5)} WIB
+            </p>
+          </div>
 
-              return (
-                <div
-                  key={member.id}
-                  className="flex flex-col justify-between gap-3 rounded-[13px] border p-3.5 lg:flex-row lg:items-center"
-                  style={{
-                    background: "var(--subcard-bg)",
-                    borderColor: isRep
-                      ? "var(--badge-border)"
-                      : "var(--border-soft)",
-                  }}
-                >
-                  <div className="min-w-0 space-y-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <p
-                        className="text-sm font-bold"
-                        style={{ color: "var(--text-primary)" }}
-                      >
-                        {member.maba.nama}
-                      </p>
-                      <span
-                        className="inline-flex items-center gap-1 font-mono text-xs font-bold tabular-nums"
-                        style={{ color: "var(--sky-deep)" }}
-                      >
-                        <User className="h-3 w-3" />
-                        {member.maba.nimNrp}
-                      </span>
-                      {isRep && (
-                        <span
-                          className="inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-mono text-[10px] font-bold uppercase"
-                          style={{
-                            background: "var(--sky-pale)",
-                            color: "var(--sky-deep)",
-                          }}
-                        >
-                          <UserCheck className="h-3 w-3" />
-                          <span>Pengaju</span>
-                        </span>
-                      )}
-                    </div>
-
-                    {member.catatanMaba &&
-                      member.catatanMaba.trim().length > 0 && (
-                        <p
-                          className="text-xs"
-                          style={{ color: "var(--text-secondary)" }}
-                        >
-                          Catatan: &ldquo;{member.catatanMaba}&rdquo;
-                        </p>
-                      )}
-                  </div>
-
-                  <div className="flex shrink-0 flex-wrap items-center gap-2">
-                    <button
-                      type="button"
-                      onClick={() => onOpenApprove(member, groupInfo)}
-                      className="inline-flex cursor-pointer items-center justify-center gap-1.5 rounded-[10px] px-3.5 py-2 font-mono text-[11px] font-bold uppercase tracking-wider text-white transition-opacity hover:opacity-90"
-                      style={{ background: "var(--done)" }}
-                    >
-                      <Check className="h-3.5 w-3.5" />
-                      <span>ACC</span>
-                    </button>
-
-                    <button
-                      type="button"
-                      onClick={() => onOpenReject(member, groupInfo)}
-                      className="vec-btn inline-flex cursor-pointer items-center justify-center gap-1.5 px-3 py-2 font-mono text-[11px] font-bold uppercase tracking-wider"
-                      style={{ color: "var(--alert)" }}
-                    >
-                      <X className="h-3.5 w-3.5" />
-                      <span>Tolak</span>
-                    </button>
-                  </div>
-                </div>
-              );
-            })}
+          <div className="space-y-0.5">
+            <span className="inline-flex items-center gap-1 font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-muted)]">
+              <MapPin className="h-3 w-3 text-[var(--sky-deep)]" />
+              <span>Lokasi Usulan</span>
+            </span>
+            <p className="font-semibold text-[var(--text-primary)]">
+              {item.lokasiUsulan?.trim() ||
+                item.ketersediaanInfo?.lokasiDefault?.trim() ||
+                "Menunggu konfirmasi warga"}
+            </p>
           </div>
         </div>
+
+        {/* Jadwal Final (APPROVED / COMPLETED) */}
+        {isFinalized && (finalDateTime || item.lokasiFinal) && (
+          <div
+            style={{ background: "var(--sky-pale)", borderColor: "var(--sky-logo)" }}
+            className="space-y-1 rounded-[13px] border p-3.5 text-xs"
+          >
+            <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--sky-deep)]">
+              Jadwal Final
+            </p>
+            {finalDateTime && (
+              <p className="flex items-center gap-1.5 font-semibold text-[var(--text-primary)]">
+                <Clock className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
+                {finalDateTime}
+              </p>
+            )}
+            {item.lokasiFinal?.trim() && (
+              <p className="flex items-center gap-1.5 text-[var(--text-primary)]">
+                <MapPin className="h-3.5 w-3.5 text-[var(--sky-logo)]" />
+                {item.lokasiFinal}
+                {finalMapsUrl && (
+                  <a
+                    href={finalMapsUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-0.5 font-mono text-[10px] font-bold text-[var(--sky-deep)] hover:underline"
+                  >
+                    Maps
+                    <ExternalLink className="h-3 w-3" />
+                  </a>
+                )}
+              </p>
+            )}
+          </div>
+        )}
+
+        {/* Daftar Maba & Warga */}
+        <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+          <div className="space-y-1.5">
+            <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+              Peserta Maba ({mabaCount})
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {item.pesertaMaba.map((m) => (
+                <span
+                  key={m.id}
+                  style={{
+                    background: "var(--card-soft-bg)",
+                    borderColor: "var(--border-soft)",
+                  }}
+                  className="inline-flex items-center gap-1 rounded-[9px] border px-2 py-1 text-xs"
+                >
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {m.nama}
+                  </span>
+                  <span className="font-mono text-[10px] text-[var(--text-secondary)]">
+                    {m.nimNrp}
+                  </span>
+                </span>
+              ))}
+            </div>
+          </div>
+
+          <div className="space-y-1.5">
+            <p className="font-mono text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+              Warga Terpilih ({item.pesertaWarga.length})
+            </p>
+            <div className="flex flex-wrap gap-1.5">
+              {item.pesertaWarga.map((w) => (
+                <span
+                  key={w.id}
+                  style={{
+                    background: "var(--card-soft-bg)",
+                    borderColor: "var(--border-soft)",
+                  }}
+                  className="inline-flex items-center gap-1 rounded-[9px] border px-2 py-1 text-xs"
+                >
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {w.nama}
+                  </span>
+                  {w.angkatan && (
+                    <span
+                      style={{
+                        background: "var(--pill-bg)",
+                        color: "var(--pill-text)",
+                      }}
+                      className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold"
+                    >
+                      {w.angkatan}
+                    </span>
+                  )}
+                </span>
+              ))}
+            </div>
+          </div>
+        </div>
+
+        {/* Catatan Maba */}
+        {item.catatanMaba?.trim() && (
+          <div
+            style={{
+              background: "var(--card-soft-bg)",
+              borderColor: "var(--border-strong)",
+            }}
+            className="flex items-start gap-2 rounded-[11px] border border-dashed px-3.5 py-2.5 text-xs"
+          >
+            <MessageSquareText className="mt-0.5 h-3.5 w-3.5 shrink-0 text-[var(--sky-deep)]" />
+            <p className="text-[var(--text-primary)]">
+              &ldquo;{item.catatanMaba}&rdquo;
+            </p>
+          </div>
+        )}
+
+        {/* Alasan Penolakan / Pembatalan */}
+        {(item.status === "REJECTED" || item.status === "CANCELLED") &&
+          item.alasanTolakAtauBatal?.trim() && (
+            <div
+              style={{
+                background: "var(--subcard-bg)",
+                borderColor: "var(--border-soft)",
+              }}
+              className="rounded-[11px] border px-3.5 py-2.5 text-xs"
+            >
+              <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+                {item.status === "REJECTED"
+                  ? "Alasan Penolakan"
+                  : "Alasan Pembatalan"}
+              </p>
+              <p className="mt-0.5 text-[var(--text-primary)]">
+                {item.alasanTolakAtauBatal}
+              </p>
+            </div>
+          )}
+
+        {/* Soft Warnings (Non-blocking) — hanya untuk request PENDING */}
+        {canManage && (overloadedWarga.length > 0 || lateWarning) && (
+          <div
+            style={{
+              background: "var(--pending-soft)",
+              borderColor: "var(--pending)",
+              color: "var(--pending-text)",
+            }}
+            className="flex items-start gap-2 rounded-[11px] border px-3.5 py-2.5 text-xs font-medium"
+          >
+            <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+            <div className="space-y-0.5">
+              {overloadedWarga.length > 0 && (
+                <p>
+                  Peringatan beban mingguan: menerima pertemuan ini akan membuat{" "}
+                  {overloadedWarga.map((w) => w.nama).join(", ")} melebihi saran{" "}
+                  {maxWargaLimit} Maba/minggu.
+                </p>
+              )}
+              {lateWarning && (
+                <p>
+                  Peringatan jam malam: jam selesai usulan (
+                  {item.jamSelesaiUsulan.slice(0, 5)}) melebihi batas saran{" "}
+                  {maxJamLimit}.
+                </p>
+              )}
+            </div>
+          </div>
+        )}
+
+        {/* Action Buttons — hanya untuk request PENDING */}
+        {canManage && (
+          <div
+            style={{ borderColor: "var(--divider)" }}
+            className="flex flex-wrap items-center justify-end gap-2 border-t pt-3.5"
+          >
+            <button
+              type="button"
+              onClick={() => onOpenReject?.(item)}
+              className="vec-btn inline-flex items-center gap-1.5 px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-[var(--alert)]"
+            >
+              <X className="h-3.5 w-3.5" />
+              <span>Tolak</span>
+            </button>
+
+            <button
+              type="button"
+              onClick={() => onOpenApprove?.(item)}
+              className="inline-flex cursor-pointer items-center gap-1.5 rounded-[11px] bg-gradient-to-r from-[#4B6982] to-[#73B0D0] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-[0_8px_18px_-6px_rgba(74,141,179,0.5)] transition-all hover:brightness-105"
+            >
+              <Check className="h-3.5 w-3.5" />
+              <span>ACC &amp; Atur Jadwal</span>
+            </button>
+          </div>
+        )}
       </div>
     </article>
   );

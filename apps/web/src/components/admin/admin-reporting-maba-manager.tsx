@@ -52,7 +52,7 @@ export function AdminReportingMabaManager({
   const [selectedMingguId, setSelectedMingguId] = useState<string>("");
   const [memenuhiMingguFilter, setMemenuhiMingguFilter] =
     useState<BoolFilterValue>("");
-  const [memenuhiKomposisiFilter, setMemenuhiKomposisiFilter] =
+  const [memenuhiThresholdFilter, setMemenuhiThresholdFilter] =
     useState<BoolFilterValue>("");
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
@@ -98,16 +98,16 @@ export function AdminReportingMabaManager({
         memenuhiMingguFilter === ""
           ? undefined
           : memenuhiMingguFilter === "true",
-      memenuhiKomposisi:
-        memenuhiKomposisiFilter === ""
+      memenuhiThreshold:
+        memenuhiThresholdFilter === ""
           ? undefined
-          : memenuhiKomposisiFilter === "true",
+          : memenuhiThresholdFilter === "true",
       search: debouncedSearch || undefined,
     };
   }, [
     selectedMingguId,
     memenuhiMingguFilter,
-    memenuhiKomposisiFilter,
+    memenuhiThresholdFilter,
     debouncedSearch,
   ]);
 
@@ -147,7 +147,8 @@ export function AdminReportingMabaManager({
     totalMaba: 0,
     memenuhiMingguIni: 0,
     belumMemenuhi: 0,
-    komposisiLengkap: 0,
+    thresholdLengkap: 0,
+    totalTargetThreshold: 0,
   };
   const items = report?.items ?? [];
   const activeMinggu = report?.minggu ?? null;
@@ -155,13 +156,13 @@ export function AdminReportingMabaManager({
   const hasActiveFilters =
     selectedMingguId !== "" ||
     memenuhiMingguFilter !== "" ||
-    memenuhiKomposisiFilter !== "" ||
+    memenuhiThresholdFilter !== "" ||
     searchInput.trim().length > 0;
 
   function handleResetFilters() {
     setSelectedMingguId("");
     setMemenuhiMingguFilter("");
-    setMemenuhiKomposisiFilter("");
+    setMemenuhiThresholdFilter("");
     setSearchInput("");
     setDebouncedSearch("");
     setLoading(true);
@@ -210,7 +211,8 @@ export function AdminReportingMabaManager({
                 Reporting Progres MIT Maba
               </h1>
               <p className="max-w-2xl text-sm text-[var(--text-secondary)]">
-                Pantau pemenuhan target mingguan, komposisi kelompok, dan riwayat TTD sah Maba
+                Pantau pemenuhan target mingguan, threshold angkatan, dan riwayat
+                TTD sah Maba
                 {activeMinggu ? (
                   <>
                     {" "}
@@ -316,7 +318,7 @@ export function AdminReportingMabaManager({
           <div className="vec-card p-4">
             <div className="flex items-center justify-between gap-2">
               <span className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                Komposisi Lengkap
+                Threshold Lengkap
               </span>
               <Layers className="h-4 w-4 text-[var(--sky-deep)]" />
             </div>
@@ -324,10 +326,10 @@ export function AdminReportingMabaManager({
               style={{ color: "var(--sky-deep)" }}
               className="mt-2 text-3xl font-bold tabular-nums"
             >
-              {loading ? "—" : padTwo(summary.komposisiLengkap)}
+              {loading ? "—" : padTwo(summary.thresholdLengkap)}
             </p>
             <p className="mt-1 font-mono text-[10.5px] text-[var(--text-secondary)]">
-              Semua kelompok terpenuhi
+              Semua angkatan terpenuhi ({summary.totalTargetThreshold} TTD)
             </p>
           </div>
         </section>
@@ -400,19 +402,19 @@ export function AdminReportingMabaManager({
                 <option value="false">Belum Memenuhi Target</option>
               </select>
 
-              {/* ?memenuhiKomposisi= */}
+              {/* ?memenuhiThreshold= */}
               <select
-                value={memenuhiKomposisiFilter}
+                value={memenuhiThresholdFilter}
                 onChange={(e) => {
-                  setMemenuhiKomposisiFilter(e.target.value as BoolFilterValue);
+                  setMemenuhiThresholdFilter(e.target.value as BoolFilterValue);
                   setLoading(true);
                 }}
-                aria-label="Filter status komposisi kelompok"
+                aria-label="Filter status threshold angkatan"
                 className="mit-input h-10 w-full cursor-pointer px-3 text-sm"
               >
-                <option value="">Semua Status Komposisi</option>
-                <option value="true">Komposisi Lengkap</option>
-                <option value="false">Komposisi Belum Lengkap</option>
+                <option value="">Semua Status Threshold</option>
+                <option value="true">Threshold Lengkap</option>
+                <option value="false">Threshold Belum Lengkap</option>
               </select>
             </div>
 
@@ -489,7 +491,7 @@ export function AdminReportingMabaManager({
                 </h2>
                 <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                   {hasActiveFilters
-                    ? "Coba ubah filter status mingguan, komposisi, periode minggu, atau kata kunci pencarian."
+                    ? "Coba ubah filter status mingguan, threshold angkatan, periode minggu, atau kata kunci pencarian."
                     : "Belum ada akun mahasiswa baru yang terdaftar di sistem."}
                 </p>
               </div>
@@ -523,7 +525,7 @@ export function AdminReportingMabaManager({
                       </th>
                       <th className="px-4 py-3.5">Status Mingguan</th>
                       <th className="px-4 py-3.5 text-center">Total TTD Sah</th>
-                      <th className="px-4 py-3.5">Komposisi</th>
+                      <th className="px-4 py-3.5">Threshold Angkatan</th>
                       <th className="px-5 py-3.5 text-right">Aksi</th>
                     </tr>
                   </thead>
@@ -596,25 +598,58 @@ export function AdminReportingMabaManager({
 
                           <td className="px-4 py-3.5 text-center font-mono text-base font-bold text-[var(--text-primary)] tabular-nums">
                             {row.totalTtdSah}
+                            {row.totalTargetThreshold > 0 && (
+                              <span className="text-xs font-semibold text-[var(--text-muted)]">
+                                /{row.totalTargetThreshold}
+                              </span>
+                            )}
                           </td>
 
                           <td className="px-4 py-3.5">
-                            <span
-                              style={
-                                row.memenuhiKomposisi
-                                  ? {
-                                      background: "var(--done-soft)",
-                                      color: "var(--done)",
-                                    }
-                                  : {
-                                      background: "var(--pending-soft)",
-                                      color: "var(--pending-text)",
-                                    }
-                              }
-                              className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[10.5px] font-bold uppercase whitespace-nowrap"
-                            >
-                              {row.memenuhiKomposisi ? "Lengkap ✓" : "Belum Lengkap"}
-                            </span>
+                            <div className="space-y-1.5">
+                              <span
+                                style={
+                                  row.memenuhiThreshold
+                                    ? {
+                                        background: "var(--done-soft)",
+                                        color: "var(--done)",
+                                      }
+                                    : {
+                                        background: "var(--pending-soft)",
+                                        color: "var(--pending-text)",
+                                      }
+                                }
+                                className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 font-mono text-[10.5px] font-bold uppercase whitespace-nowrap"
+                              >
+                                {row.memenuhiThreshold
+                                  ? "Lengkap ✓"
+                                  : "Belum Lengkap"}
+                              </span>
+                              {row.thresholdProgress.length > 0 && (
+                                <div className="flex flex-wrap gap-1">
+                                  {row.thresholdProgress.map((tp) => (
+                                    <span
+                                      key={tp.angkatan}
+                                      style={
+                                        tp.memenuhi
+                                          ? {
+                                              background: "var(--done-soft)",
+                                              color: "var(--done)",
+                                            }
+                                          : {
+                                              background: "var(--pill-bg)",
+                                              color: "var(--pill-text)",
+                                            }
+                                      }
+                                      className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold tabular-nums"
+                                    >
+                                      &apos;{String(tp.angkatan).slice(-2)}:{" "}
+                                      {tp.tercapai}/{tp.target}
+                                    </span>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
                           </td>
 
                           <td
@@ -692,7 +727,7 @@ export function AdminReportingMabaManager({
                         </span>
                         <span
                           style={
-                            row.memenuhiKomposisi
+                            row.memenuhiThreshold
                               ? {
                                   background: "var(--done-soft)",
                                   color: "var(--done)",
@@ -704,7 +739,9 @@ export function AdminReportingMabaManager({
                           }
                           className="rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase"
                         >
-                          {row.memenuhiKomposisi ? "Komposisi ✓" : "Komposisi Belum"}
+                          {row.memenuhiThreshold
+                            ? "Threshold ✓"
+                            : "Threshold Belum"}
                         </span>
                         <span
                           style={{
@@ -714,6 +751,9 @@ export function AdminReportingMabaManager({
                           className="rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold tabular-nums"
                         >
                           Total TTD: {row.totalTtdSah}
+                          {row.totalTargetThreshold > 0
+                            ? `/${row.totalTargetThreshold}`
+                            : ""}
                         </span>
                       </div>
                     </div>

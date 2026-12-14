@@ -1,81 +1,97 @@
 import { PermintaanStatus, Role } from "@prisma/client";
 import { prisma } from "../lib/prisma";
-import { formatIsoDate } from "../routes/minggu.routes";
+import { pertemuanFullInclude, serializePertemuan } from "./maba-permintaan.service";
 
 export async function listUserTodo(userId: number, role: Role) {
   const where =
     role === Role.MABA
-      ? { mabaId: userId, status: PermintaanStatus.APPROVED }
-      : { wargaId: userId, status: PermintaanStatus.APPROVED };
+      ? {
+          status: PermintaanStatus.APPROVED,
+          pesertaMaba: { some: { mabaId: userId } },
+        }
+      : {
+          status: PermintaanStatus.APPROVED,
+          pesertaWarga: { some: { wargaId: userId } },
+        };
 
-  const rows = await prisma.permintaanMit.findMany({
+  const rows = await prisma.pertemuanMit.findMany({
     where,
-    include: {
-      warga: {
-        select: {
-          id: true,
-          nama: true,
-          nimNrp: true,
-          noKontak: true,
-          kelompok: {
-            select: {
-              id: true,
-              namaKelompok: true,
-            },
-          },
-        },
-      },
-      maba: {
-        select: {
-          id: true,
-          nama: true,
-          nimNrp: true,
-          noKontak: true,
-        },
-      },
-      jadwal: {
-        select: {
-          id: true,
-          tanggal: true,
-          jamMulai: true,
-          jamSelesai: true,
-        },
-      },
-      minggu: {
-        select: {
-          id: true,
-          nomorMinggu: true,
-        },
-      },
-    },
+    include: pertemuanFullInclude,
     orderBy: [{ waktuPertemuanFinal: "asc" }, { id: "asc" }],
   });
 
-  const nowMs = Date.now();
+  if (rows.length === 0) {
+    return [];
+  }
 
-  return rows.map((row) => {
+  // Query global TtdPertemuan across involved maba & warga so we accurately show pending vs signed
+  const allMabaIds = Array.from(
+    new Set(rows.flatMap((r) => r.pesertaMaba.map((pm) => pm.mabaId)))
+  );
+  const allWargaIds = Array.from(
+    new Set(rows.flatMap((r) => r.pesertaWarga.map((pw) => pw.wargaId)))
+  );
+
+  const globalTtds =
+    allMabaIds.length > 0 && allWargaIds.length > 0
+      ? await prisma.ttdPertemuan.findMany({
+          where: {
+            mabaId: { in: allMabaIds },
+            wargaId: { in: allWargaIds },
+          },
+          select: { mabaId: true, wargaId: true },
+        })
+      : [];
+
+  const signedPairs = new Set(
+    globalTtds.map((t) => `${t.mabaId}:${t.wargaId}`)
+  );
+
+  const nowMs = Date.now();
+  const result = [];
+
+  for (const row of rows) {
+    const serialized = serializePertemuan(row);
     const isOverdue =
       row.waktuPertemuanFinal !== null && row.waktuPertemuanFinal.getTime() < nowMs;
 
-    return {
-      id: row.id,
-      jadwalId: row.jadwalId,
-      mingguId: row.mingguId,
-      status: row.status,
-      waktuPertemuanFinal: row.waktuPertemuanFinal,
-      lokasiFinal: row.lokasiFinal,
-      gmapsUrlFinal: row.gmapsUrlFinal,
-      catatanWarga: row.catatanWarga,
-      catatanMaba: row.catatanMaba,
-      approvedAt: row.approvedAt,
-      isOverdue,
-      warga: row.warga,
-      maba: row.maba,
-      jadwal: {
-        ...row.jadwal,
-        tanggal: formatIsoDate(row.jadwal.tanggal),
-      },
-      minggu: row.minggu,
-    };
-  });
+    if (role === Role.WARGA) {
+      const signedMabaIds: number[] = [];
+      const pendingMabaIds: number[] = [];
+      for (const pm of serialized.pesertaMaba) {
+        if (signedPairs.has(`${pm.id}:${userId}`)) {
+          signedMabaIds.push(pm.id);
+        } else {
+          pendingMabaIds.push(pm.id);
+        }
+      }
+      // Hide from this warga's To-Do once all participating maba have been signed by this warga
+      if (pendingMabaIds.length === 0) {
+        continue;
+      }
+
+      result.push({
+        ...serialized,
+        isOverdue,
+        signedMabaIds,
+        pendingMabaIds,
+      });
+    } else {
+      const signedWargaIds = serialized.pesertaWarga
+        .filter((pw) => signedPairs.has(`${userId}:${pw.id}`))
+        .map((pw) => pw.id);
+      const pendingWargaIds = serialized.pesertaWarga
+        .filter((pw) => !signedPairs.has(`${userId}:${pw.id}`))
+        .map((pw) => pw.id);
+
+      result.push({
+        ...serialized,
+        isOverdue,
+        signedWargaIds,
+        pendingWargaIds,
+      });
+    }
+  }
+
+  return result;
 }

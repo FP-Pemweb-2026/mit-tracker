@@ -3,10 +3,11 @@
 import type { ReactNode } from "react";
 import {
   CalendarClock,
+  CheckCircle2,
+  Clock,
   ExternalLink,
   MapPin,
   MessageSquareText,
-  Phone,
   Users,
 } from "lucide-react";
 import {
@@ -48,11 +49,23 @@ export function MeetingDetailModal({
 
   const badge = getReminderBadge(item, new Date(), true);
   const safeMapsUrl = getSafeMapsUrl(item.gmapsUrlFinal);
-  const counterpart = viewerRole === "WARGA" ? item.maba : item.warga;
-  const counterpartRoleLabel = viewerRole === "WARGA" ? "Mahasiswa Baru" : "Warga";
-  const kelompokName = item.warga.kelompok?.namaKelompok ?? null;
+  const kelompokName = item.kelompok?.namaKelompok ?? null;
   const dateLabel = formatMeetingDateLabel(item);
   const timeRange = formatMeetingTimeRange(item);
+  const leadMaba =
+    item.pesertaMaba.find((m) => m.isPengaju) ?? item.pesertaMaba[0];
+
+  const headerTitle =
+    viewerRole === "WARGA"
+      ? leadMaba
+        ? item.pesertaMaba.length > 1
+          ? `${leadMaba.nama} (+${item.pesertaMaba.length - 1} Maba)`
+          : leadMaba.nama
+        : "Pertemuan MIT"
+      : kelompokName ?? "Pertemuan MIT";
+
+  const signedMabaSet = new Set(item.signedMabaIds ?? []);
+  const signedWargaSet = new Set(item.signedWargaIds ?? []);
 
   return (
     <ModalDialog open={open} onOpenChange={onOpenChange}>
@@ -78,17 +91,21 @@ export function MeetingDetailModal({
             </span>
 
             <h3 className="pt-0.5 text-xl font-bold leading-snug text-[var(--text-primary)]">
-              {counterpart.nama}
+              {headerTitle}
             </h3>
 
-            <div className="flex flex-wrap items-center gap-2 text-xs">
-              <span className="font-mono font-semibold text-[var(--sky-deep)]">
-                {counterpart.nimNrp}
-              </span>
+            <div className="flex flex-wrap items-center gap-2 text-xs text-[var(--text-secondary)]">
+              <span>{item.pesertaMaba.length} Maba</span>
               <span className="text-[var(--text-muted)]">·</span>
-              <span className="text-[var(--text-secondary)]">
-                {counterpartRoleLabel}
-              </span>
+              <span>{item.pesertaWarga.length} Warga</span>
+              {kelompokName && (
+                <>
+                  <span className="text-[var(--text-muted)]">·</span>
+                  <span className="font-mono font-semibold text-[var(--sky-deep)]">
+                    {kelompokName}
+                  </span>
+                </>
+              )}
             </div>
           </div>
 
@@ -112,26 +129,7 @@ export function MeetingDetailModal({
           }}
           className="space-y-2.5 rounded-[13px] border p-3.5 text-xs"
         >
-          {kelompokName && (
-            <div className="flex items-center justify-between gap-3">
-              <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
-                <Users className="h-3.5 w-3.5 shrink-0 text-[var(--sky-deep)]" />
-                <span>Kelompok Warga</span>
-              </span>
-              <strong className="text-right font-mono font-bold text-[var(--text-primary)]">
-                {kelompokName}
-              </strong>
-            </div>
-          )}
-
-          <div
-            style={{ borderColor: "var(--divider)" }}
-            className={
-              kelompokName
-                ? "flex items-start justify-between gap-3 border-t pt-2.5"
-                : "flex items-start justify-between gap-3"
-            }
-          >
+          <div className="flex items-start justify-between gap-3">
             <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
               <CalendarClock className="h-3.5 w-3.5 shrink-0 text-[var(--sky-deep)]" />
               <span>Tanggal &amp; Jam</span>
@@ -150,24 +148,91 @@ export function MeetingDetailModal({
               <span>Tempat</span>
             </span>
             <strong className="text-right font-semibold text-[var(--text-primary)]">
-              {item.lokasiFinal?.trim() ? item.lokasiFinal : "Belum ditentukan"}
+              {item.lokasiFinal?.trim() || item.lokasiUsulan?.trim() || "Belum ditentukan"}
             </strong>
           </div>
+        </div>
 
-          {counterpart.noKontak?.trim() && (
-            <div
-              style={{ borderColor: "var(--divider)" }}
-              className="flex items-center justify-between gap-3 border-t pt-2.5"
-            >
-              <span className="inline-flex items-center gap-2 text-[var(--text-secondary)]">
-                <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--sky-deep)]" />
-                <span>Kontak</span>
-              </span>
-              <span className="font-mono font-medium text-[var(--text-primary)]">
-                {counterpart.noKontak}
-              </span>
-            </div>
-          )}
+        {/* Peserta Maba */}
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+            <Users className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
+            <span>Peserta Maba ({item.pesertaMaba.length})</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {item.pesertaMaba.map((m) => {
+              const isSigned = viewerRole === "WARGA" && signedMabaSet.has(m.id);
+              return (
+                <div
+                  key={m.id}
+                  style={{
+                    background: isSigned ? "var(--done-soft)" : "var(--subcard-bg)",
+                    borderColor: "var(--border-soft)",
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1.5 text-xs"
+                >
+                  {isSigned && (
+                    <CheckCircle2 className="h-3.5 w-3.5 text-[var(--done)]" />
+                  )}
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {m.nama}
+                  </span>
+                  <span className="font-mono text-[10.5px] text-[var(--text-secondary)]">
+                    {m.nimNrp}
+                  </span>
+                  {m.isPengaju && (
+                    <span className="rounded bg-[var(--sky-pale)] px-1.5 py-0.5 font-mono text-[9.5px] font-bold text-[var(--sky-deep)]">
+                      Pengaju
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* Peserta Warga */}
+        <div className="space-y-1.5">
+          <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
+            <Users className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
+            <span>Warga Hadir ({item.pesertaWarga.length})</span>
+          </div>
+          <div className="flex flex-wrap gap-1.5">
+            {item.pesertaWarga.map((w) => {
+              const isSigned = viewerRole === "MABA" && signedWargaSet.has(w.id);
+              return (
+                <div
+                  key={w.id}
+                  style={{
+                    background: isSigned ? "var(--done-soft)" : "var(--subcard-bg)",
+                    borderColor: "var(--border-soft)",
+                  }}
+                  className="inline-flex items-center gap-1.5 rounded-[10px] border px-2.5 py-1.5 text-xs"
+                >
+                  {viewerRole === "MABA" &&
+                    (isSigned ? (
+                      <CheckCircle2 className="h-3.5 w-3.5 text-[var(--done)]" />
+                    ) : (
+                      <Clock className="h-3.5 w-3.5 text-[var(--text-muted)]" />
+                    ))}
+                  <span className="font-semibold text-[var(--text-primary)]">
+                    {w.nama}
+                  </span>
+                  {w.angkatan && (
+                    <span
+                      style={{
+                        background: "var(--pill-bg)",
+                        color: "var(--pill-text)",
+                      }}
+                      className="rounded px-1.5 py-0.5 font-mono text-[10px] font-bold"
+                    >
+                      {w.angkatan}
+                    </span>
+                  )}
+                </div>
+              );
+            })}
+          </div>
         </div>
 
         {/* Notes Section */}
@@ -180,12 +245,14 @@ export function MeetingDetailModal({
         >
           <div className="inline-flex items-center gap-1.5 font-mono text-[10.5px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
             <MessageSquareText className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
-            <span>Catatan Warga</span>
+            <span>Catatan</span>
           </div>
           <p className="text-sm leading-relaxed text-[var(--text-primary)]">
             {item.catatanWarga?.trim()
-              ? `"${item.catatanWarga}"`
-              : "Tidak ada catatan tambahan dari warga."}
+              ? `Warga: "${item.catatanWarga}"`
+              : item.catatanMaba?.trim()
+                ? `Maba: "${item.catatanMaba}"`
+                : "Tidak ada catatan tambahan."}
           </p>
         </div>
 

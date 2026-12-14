@@ -11,6 +11,7 @@ export interface AdminUserItem {
   nama: string;
   email: string;
   role: AdminUserRole;
+  angkatan: number | null;
   kelompokId: number | null;
   noKontak: string | null;
   createdAt: string;
@@ -20,6 +21,7 @@ export interface AdminUserItem {
 export interface AdminUsersFilterParams {
   role?: AdminUserRole;
   kelompokId?: number;
+  angkatan?: number;
   search?: string;
 }
 
@@ -29,6 +31,7 @@ export interface CreateAdminUserPayload {
   email: string;
   password: string;
   role: AdminUserRole;
+  angkatan?: number | null;
   kelompokId?: number | null;
   noKontak?: string | null;
 }
@@ -39,6 +42,7 @@ export interface UpdateAdminUserPayload {
   email?: string;
   password?: string;
   role?: AdminUserRole;
+  angkatan?: number | null;
   kelompokId?: number | null;
   noKontak?: string | null;
 }

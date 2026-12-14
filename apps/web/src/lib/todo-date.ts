@@ -49,7 +49,7 @@ export function resolveMeetingDate(item: TodoItem): Date | null {
       return parsed;
     }
   }
-  return parseFallbackLocalDate(item.jadwal.tanggal, item.jadwal.jamMulai);
+  return parseFallbackLocalDate(item.tanggalUsulan, item.jamMulaiUsulan);
 }
 
 function getLocalDayStartMs(date: Date): number {
@@ -125,7 +125,7 @@ export function getReminderBadge(
 
 export function formatMeetingDateLabel(item: TodoItem): string {
   const date = resolveMeetingDate(item);
-  if (!date) return item.jadwal.tanggal;
+  if (!date) return item.tanggalUsulan;
   return ID_DAY_DATE_FORMATTER.format(date);
 }
 
@@ -133,10 +133,10 @@ export function formatMeetingTimeRange(item: TodoItem): string {
   const date = resolveMeetingDate(item);
   const startClock = date
     ? ID_TIME_FORMATTER.format(date).replace(":", ".")
-    : item.jadwal.jamMulai.replace(":", ".");
+    : item.jamMulaiUsulan.replace(":", ".");
 
-  const endClock = item.jadwal.jamSelesai
-    ? item.jadwal.jamSelesai.slice(0, 5).replace(":", ".")
+  const endClock = item.jamSelesaiUsulan
+    ? item.jamSelesaiUsulan.slice(0, 5).replace(":", ".")
     : null;
 
   if (endClock && endClock !== startClock) {

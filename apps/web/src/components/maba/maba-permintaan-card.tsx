@@ -52,8 +52,8 @@ function isApprovedMeetingPast(item: MabaPermintaanItem): boolean {
       return parsed.getTime() <= Date.now();
     }
   }
-  const parts = item.jadwal.tanggal.split("-").map(Number);
-  const timeParts = item.jadwal.jamMulai.split(":").map(Number);
+  const parts = item.tanggalUsulan.split("-").map(Number);
+  const timeParts = item.jamMulaiUsulan.split(":").map(Number);
   if (parts.length === 3 && timeParts.length >= 2) {
     const dt = new Date(
       parts[0]!,
@@ -121,28 +121,32 @@ export function MabaPermintaanCard({
 }) {
   const badge = getStatusBadge(item.status);
   const isFinalized = item.status === "APPROVED" || item.status === "COMPLETED";
-  const mapsUrl = getSafeMapsUrl(
-    isFinalized ? item.gmapsUrlFinal : item.jadwal.gmapsUrlDefault,
-  );
-  const sigUrl =
-    item.status === "COMPLETED"
-      ? isValidSignaturePreviewUrl(item.ttdDigitalUrl)
-      : null;
+  const mapsUrl = getSafeMapsUrl(isFinalized ? item.gmapsUrlFinal : null);
+
+  const hasSignature =
+    item.status === "COMPLETED" &&
+    item.ttdList.some((t) => isValidSignaturePreviewUrl(t.ttdDigitalUrl));
 
   const finalTimeText = isFinalized
     ? formatIsoDateTimeWib(item.waktuPertemuanFinal)
     : null;
-  const fallbackScheduleText = `${formatSlotDateLabel(item.jadwal.tanggal)} · ${formatSlotTimeRange(
-    item.jadwal.jamMulai,
-    item.jadwal.jamSelesai,
+  const fallbackScheduleText = `${formatSlotDateLabel(item.tanggalUsulan)} · ${formatSlotTimeRange(
+    item.jamMulaiUsulan,
+    item.jamSelesaiUsulan,
   )}`;
   const lokasiText = isFinalized
-    ? item.lokasiFinal?.trim() || item.jadwal.lokasiDefault?.trim() || "Belum ditentukan"
-    : item.jadwal.lokasiDefault?.trim() || "Ditentukan saat ACC";
+    ? item.lokasiFinal?.trim() || item.lokasiUsulan?.trim() || "Belum ditentukan"
+    : item.lokasiUsulan?.trim() || "Ditentukan saat ACC";
 
   const approvedPast = item.status === "APPROVED" && isApprovedMeetingPast(item);
   const completedTimeText =
     item.status === "COMPLETED" ? formatIsoDateTimeWib(item.completedAt) : null;
+
+  const leadMaba =
+    item.pesertaMaba.find((m) => m.isPengaju) ?? item.pesertaMaba[0] ?? null;
+  const contactWarga = isFinalized
+    ? item.pesertaWarga.find((w) => w.noKontak?.trim())?.noKontak
+    : null;
 
   return (
     <article className="vec-card flex flex-col justify-between gap-4 p-4 sm:p-5">
@@ -164,26 +168,46 @@ export function MabaPermintaanCard({
           </span>
         </div>
 
-        {/* Warga Identity */}
+        {/* Kelompok identity */}
         <div className="space-y-1">
           <h3 className="truncate text-base font-bold leading-snug text-[var(--text-primary)]">
-            {item.warga.nama}
+            {item.kelompok?.namaKelompok ?? "Kelompok Warga"}
           </h3>
           <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs">
-            <span className="font-mono font-semibold text-[var(--sky-deep)] tabular-nums">
-              {item.warga.nimNrp}
+            <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
+              <Users className="h-3 w-3 shrink-0 text-[var(--sky-logo)]" />
+              <span>
+                {item.pesertaWarga.length} warga
+                {item.kelompok?.pic
+                  ? ` · PIC ${item.kelompok.pic.nama}`
+                  : ""}
+              </span>
             </span>
-            {item.warga.kelompok && (
-              <>
-                <span className="text-[var(--text-muted)]">·</span>
-                <span className="inline-flex items-center gap-1 text-[var(--text-secondary)]">
-                  <Users className="h-3 w-3 shrink-0 text-[var(--sky-logo)]" />
-                  <span>{item.warga.kelompok.namaKelompok}</span>
-                </span>
-              </>
-            )}
           </div>
         </div>
+
+        {/* Peserta Maba */}
+        {item.pesertaMaba.length > 0 && (
+          <div className="flex flex-wrap gap-1.5">
+            {item.pesertaMaba.map((m) => (
+              <span
+                key={m.id}
+                style={{
+                  background: m.isPengaju ? "var(--sky-pale)" : "var(--pill-bg)",
+                  color: m.isPengaju ? "var(--sky-deep)" : "var(--pill-text)",
+                }}
+                className="inline-flex items-center gap-1 rounded-md px-2 py-0.5 text-[11px] font-medium"
+              >
+                <span>{m.nama}</span>
+                {m.isPengaju && (
+                  <span className="font-mono text-[9px] font-bold uppercase">
+                    pengaju
+                  </span>
+                )}
+              </span>
+            ))}
+          </div>
+        )}
 
         {/* Schedule & Location Details */}
         <div
@@ -203,10 +227,10 @@ export function MabaPermintaanCard({
             <span>{lokasiText}</span>
           </div>
 
-          {isFinalized && item.warga.noKontak?.trim() && (
+          {contactWarga && (
             <div className="flex items-center gap-2 text-[var(--text-secondary)]">
               <Phone className="h-3.5 w-3.5 shrink-0 text-[var(--sky-logo)]" />
-              <span className="font-mono">{item.warga.noKontak}</span>
+              <span className="font-mono">{contactWarga}</span>
             </div>
           )}
 
@@ -235,7 +259,7 @@ export function MabaPermintaanCard({
           </div>
         )}
 
-        {/* Catatan Maba (if user wrote one) */}
+        {/* Catatan Maba */}
         {item.catatanMaba?.trim() && (
           <div className="text-xs text-[var(--text-secondary)]">
             <span className="font-mono text-[10px] font-bold uppercase tracking-wider">
@@ -245,7 +269,7 @@ export function MabaPermintaanCard({
           </div>
         )}
 
-        {/* Alasan Penolakan / Pembatalan */}
+        {/* Alasan Penolakan */}
         {item.status === "REJECTED" && (
           <div
             style={{
@@ -288,6 +312,12 @@ export function MabaPermintaanCard({
               {item.alasanTolakAtauBatal}
             </p>
           </div>
+        )}
+
+        {leadMaba === null && (
+          <p className="text-[11px] italic text-[var(--text-muted)]">
+            Data peserta maba tidak tersedia.
+          </p>
         )}
       </div>
 
@@ -347,12 +377,12 @@ export function MabaPermintaanCard({
             href="/maba/cari"
             className="vec-btn inline-flex w-full items-center justify-center gap-1.5 px-3.5 py-2 font-mono text-xs font-bold"
           >
-            <span>Cari Jadwal Warga Lain</span>
+            <span>Cari Ketersediaan Warga Lain</span>
             <ArrowRight className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
           </Link>
         )}
 
-        {item.status === "COMPLETED" && sigUrl && (
+        {item.status === "COMPLETED" && hasSignature && (
           <button
             type="button"
             onClick={() => onPreviewSignature(item)}

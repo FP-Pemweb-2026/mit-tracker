@@ -15,6 +15,7 @@ export const adminUsersApi = {
       params: {
         role: params?.role,
         kelompokId: params?.kelompokId,
+        angkatan: params?.angkatan,
         search: trimmedSearch ? trimmedSearch : undefined,
       },
     });
@@ -28,8 +29,10 @@ export const adminUsersApi = {
     return apiClient.patch<AdminUserItem>(`/admin/users/${id}`, payload);
   },
 
-  remove(id: number): Promise<{ id: number }> {
-    return apiClient.delete<{ id: number }>(`/admin/users/${id}`);
+  remove(id: number, force = false): Promise<{ id: number }> {
+    return apiClient.delete<{ id: number }>(`/admin/users/${id}`, {
+      params: force ? { force: true } : undefined,
+    });
   },
 
   importCsv(file: File): Promise<CsvImportResult> {

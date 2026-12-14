@@ -258,8 +258,8 @@ mingguAdminRouter.delete(
       include: {
         _count: {
           select: {
-            jadwalKetersediaan: true,
-            permintaanMit: true,
+            ketersediaanMingguan: true,
+            pertemuanMit: true,
           },
         },
       },
@@ -276,10 +276,10 @@ mingguAdminRouter.delete(
       );
     }
 
-    if (existing._count.jadwalKetersediaan > 0 || existing._count.permintaanMit > 0) {
+    if (existing._count.ketersediaanMingguan > 0 || existing._count.pertemuanMit > 0) {
       throw new AppError(
         409,
-        `Tidak dapat menghapus Minggu ${existing.nomorMinggu} karena sudah memiliki ${existing._count.jadwalKetersediaan} jadwal dan ${existing._count.permintaanMit} permintaan MIT.`
+        `Tidak dapat menghapus Minggu ${existing.nomorMinggu} karena sudah memiliki ${existing._count.ketersediaanMingguan} ketersediaan dan ${existing._count.pertemuanMit} pertemuan MIT.`
       );
     }
 

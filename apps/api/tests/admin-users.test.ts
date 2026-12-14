@@ -1,6 +1,5 @@
 import { afterAll, beforeAll, describe, expect, it } from "bun:test";
 import type { Server } from "node:http";
-import { JadwalStatus } from "@prisma/client";
 import { createApp } from "../src/app";
 import { prisma } from "../src/lib/prisma";
 
@@ -36,8 +35,8 @@ beforeAll(async () => {
 });
 
 afterAll(async () => {
-  await prisma.jadwalKetersediaan.deleteMany({
-    where: { warga: { email: { endsWith: "@test-import.local" } } },
+  await prisma.ketersediaanMingguan.deleteMany({
+    where: { ownerWarga: { email: { endsWith: "@test-import.local" } } },
   });
   await prisma.user.deleteMany({
     where: { email: { endsWith: "@test-import.local" } },
@@ -45,8 +44,8 @@ afterAll(async () => {
   await new Promise<void>((resolve) => server.close(() => resolve()));
 });
 
-describe("Admin Users CRUD & CSV Import API (#27)", () => {
-  it("supports GET/POST/PATCH/DELETE with self-delete protection, duplicate 409, and history 409", async () => {
+describe("Admin Users CRUD & CSV Import API (#27 + Angkatan)", () => {
+  it("supports GET/POST/PATCH/DELETE with angkatan auto-infer, duplicate 409, and history 409", async () => {
     // List with filter
     const listRes = await fetch(`${baseUrl}/api/v1/admin/users?role=WARGA&search=Andi`, {
       headers: { Authorization: `Bearer ${adminToken}` },
@@ -55,6 +54,7 @@ describe("Admin Users CRUD & CSV Import API (#27)", () => {
     const listBody = await listRes.json();
     expect(listBody.data.length).toBeGreaterThanOrEqual(1);
     expect(listBody.data[0].passwordHash).toBeUndefined();
+    expect(listBody.data[0].angkatan).toBe(2022);
 
     // Prevent admin deleting own account -> 400
     const selfDel = await fetch(`${baseUrl}/api/v1/admin/users/${adminId}`, {
@@ -63,7 +63,7 @@ describe("Admin Users CRUD & CSV Import API (#27)", () => {
     });
     expect(selfDel.status).toBe(400);
 
-    // Create new WARGA -> 201
+    // Create new WARGA without explicit angkatan -> auto-inferred from NRP (5027249901 -> 2024)
     const kelompokA = await prisma.kelompokWarga.findUniqueOrThrow({
       where: { namaKelompok: "Kelompok A" },
     });
@@ -74,7 +74,7 @@ describe("Admin Users CRUD & CSV Import API (#27)", () => {
         Authorization: `Bearer ${adminToken}`,
       },
       body: JSON.stringify({
-        nimNrp: "TESTUSER01",
+        nimNrp: "5027249901",
         nama: "Test Warga Satu",
         email: "warga1@test-import.local",
         password: "password123",
@@ -85,6 +85,7 @@ describe("Admin Users CRUD & CSV Import API (#27)", () => {
     });
     expect(createRes.status).toBe(201);
     const created = (await createRes.json()).data;
+    expect(created.angkatan).toBe(2024);
 
     // Duplicate email/NIM -> 409
     const dupRes = await fetch(`${baseUrl}/api/v1/admin/users`, {
@@ -94,7 +95,7 @@ describe("Admin Users CRUD & CSV Import API (#27)", () => {
         Authorization: `Bearer ${adminToken}`,
       },
       body: JSON.stringify({
-        nimNrp: "testuser01",
+        nimNrp: "5027249901",
         nama: "Dup",
         email: "other@test-import.local",
         password: "password123",
@@ -103,29 +104,28 @@ describe("Admin Users CRUD & CSV Import API (#27)", () => {
     });
     expect(dupRes.status).toBe(409);
 
-    // Patch -> 200
+    // Patch -> 200 (also override angkatan)
     const patchRes = await fetch(`${baseUrl}/api/v1/admin/users/${created.id}`, {
       method: "PATCH",
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${adminToken}`,
       },
-      body: JSON.stringify({ nama: "Test Warga Updated" }),
+      body: JSON.stringify({ nama: "Test Warga Updated", angkatan: 2023 }),
     });
     expect(patchRes.status).toBe(200);
-    expect((await patchRes.json()).data.nama).toBe("Test Warga Updated");
+    const patched = (await patchRes.json()).data;
+    expect(patched.nama).toBe("Test Warga Updated");
+    expect(patched.angkatan).toBe(2023);
 
-    // Attach a jadwal -> DELETE must reject with 409
+    // Attach owner ketersediaan -> DELETE must reject with 409
     const minggu1 = await prisma.mingguMit.findUniqueOrThrow({ where: { nomorMinggu: 1 } });
-    const jadwal = await prisma.jadwalKetersediaan.create({
+    const keter = await prisma.ketersediaanMingguan.create({
       data: {
-        wargaId: created.id,
+        ownerWargaId: created.id,
         mingguId: minggu1.id,
-        tanggal: new Date("2026-09-03T00:00:00.000Z"),
-        jamMulai: "10:00",
-        jamSelesai: "11:00",
-        kuotaMaks: 2,
-        status: JadwalStatus.OPEN,
+        updatedById: created.id,
+        isAvailable: true,
       },
     });
 
@@ -135,8 +135,8 @@ describe("Admin Users CRUD & CSV Import API (#27)", () => {
     });
     expect(delWithHistory.status).toBe(409);
 
-    // Remove jadwal -> DELETE now succeeds (200)
-    await prisma.jadwalKetersediaan.delete({ where: { id: jadwal.id } });
+    // Remove ketersediaan -> DELETE now succeeds (200)
+    await prisma.ketersediaanMingguan.delete({ where: { id: keter.id } });
     const delOk = await fetch(`${baseUrl}/api/v1/admin/users/${created.id}`, {
       method: "DELETE",
       headers: { Authorization: `Bearer ${adminToken}` },
@@ -144,8 +144,7 @@ describe("Admin Users CRUD & CSV Import API (#27)", () => {
     expect(delOk.status).toBe(200);
   });
 
-  it("imports CSV with partial failure reporting and validates headers/file type", async () => {
-    // Missing header -> 422
+  it("imports CSV with angkatan + partial failure reporting and validates headers/file type", async () => {
     const badForm = new FormData();
     badForm.append(
       "file",
@@ -158,7 +157,6 @@ describe("Admin Users CRUD & CSV Import API (#27)", () => {
     });
     expect(badRes.status).toBe(422);
 
-    // Non-CSV file -> 422
     const pdfForm = new FormData();
     pdfForm.append("file", new File(["%PDF-1.4"], "doc.pdf", { type: "application/pdf" }));
     const pdfRes = await fetch(`${baseUrl}/api/v1/admin/users/import`, {
@@ -168,14 +166,13 @@ describe("Admin Users CRUD & CSV Import API (#27)", () => {
     });
     expect(pdfRes.status).toBe(422);
 
-    // Valid + partial failure rows
     const csvContent = [
-      "nim_nrp,nama,email,role,nama_kelompok,no_kontak,password",
-      "IMP001,Warga Import 1,imp1@test-import.local,WARGA,Kelompok A,0811111111,secret123",
-      "IMP002,Maba Import 2,imp2@test-import.local,MABA,,0822222222,secret123",
-      "IMP003,Dup Email,imp1@test-import.local,MABA,,0833333333,secret123",
-      "IMP004,Bad Kelompok,imp4@test-import.local,WARGA,Kelompok Tidak Ada,0844444444,secret123",
-      "IMP005,Bad Role,imp5@test-import.local,SUPERADMIN,,0855555555,secret123",
+      "nim_nrp,nama,email,role,angkatan,nama_kelompok,no_kontak,password",
+      "IMP001,Warga Import 1,imp1@test-import.local,WARGA,2023,Kelompok A,0811111111,secret123",
+      "IMP002,Maba Import 2,imp2@test-import.local,MABA,,,0822222222,secret123",
+      "IMP003,Dup Email,imp1@test-import.local,MABA,,,0833333333,secret123",
+      "IMP004,Bad Kelompok,imp4@test-import.local,WARGA,2024,Kelompok Tidak Ada,0844444444,secret123",
+      "IMP005,Bad Role,imp5@test-import.local,SUPERADMIN,,,0855555555,secret123",
     ].join("\n");
 
     const form = new FormData();
@@ -191,5 +188,68 @@ describe("Admin Users CRUD & CSV Import API (#27)", () => {
     expect(importBody.data.imported).toBe(2);
     expect(importBody.data.failed).toBe(3);
     expect(importBody.data.errors.map((e: { row: number }) => e.row)).toEqual([4, 5, 6]);
+
+    const imp1 = await prisma.user.findUniqueOrThrow({
+      where: { email: "imp1@test-import.local" },
+    });
+    expect(imp1.angkatan).toBe(2023);
+  });
+
+  it("force-deletes a user and cascades related availability history", async () => {
+    const kelompokA = await prisma.kelompokWarga.findUniqueOrThrow({
+      where: { namaKelompok: "Kelompok A" },
+    });
+    const createRes = await fetch(`${baseUrl}/api/v1/admin/users`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${adminToken}`,
+      },
+      body: JSON.stringify({
+        nimNrp: "5027249902",
+        nama: "Force Delete Warga",
+        email: "forcedel@test-import.local",
+        password: "password123",
+        role: "WARGA",
+        kelompokId: kelompokA.id,
+      }),
+    });
+    expect(createRes.status).toBe(201);
+    const created = (await createRes.json()).data;
+
+    const minggu1 = await prisma.mingguMit.findUniqueOrThrow({
+      where: { nomorMinggu: 1 },
+    });
+    const keter = await prisma.ketersediaanMingguan.create({
+      data: {
+        ownerWargaId: created.id,
+        mingguId: minggu1.id,
+        updatedById: created.id,
+        isAvailable: true,
+      },
+    });
+
+    // Non-force delete still blocked with 409.
+    const blocked = await fetch(`${baseUrl}/api/v1/admin/users/${created.id}`, {
+      method: "DELETE",
+      headers: { Authorization: `Bearer ${adminToken}` },
+    });
+    expect(blocked.status).toBe(409);
+
+    // Force delete cascades related availability and removes the user.
+    const forceDel = await fetch(
+      `${baseUrl}/api/v1/admin/users/${created.id}?force=true`,
+      {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${adminToken}` },
+      }
+    );
+    expect(forceDel.status).toBe(200);
+    expect(
+      await prisma.user.findUnique({ where: { id: created.id } })
+    ).toBeNull();
+    expect(
+      await prisma.ketersediaanMingguan.findUnique({ where: { id: keter.id } })
+    ).toBeNull();
   });
 });

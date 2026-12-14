@@ -1,79 +1,68 @@
 import type { Request, Response } from "express";
 import { z } from "zod";
-import { AppError, parseIntParam, sendSuccess } from "../lib/http";
+import { AppError, sendSuccess } from "../lib/http";
+import { prisma } from "../lib/prisma";
 import {
-  createWargaJadwal,
-  deleteWargaJadwal,
-  listWargaJadwal,
-  updateWargaJadwal,
+  getWargaKetersediaan,
+  searchWargaDirectory,
+  upsertWargaKetersediaan,
 } from "../services/warga-jadwal.service";
 
-const createJadwalSchema = z.object({
+const upsertKetersediaanSchema = z.object({
   mingguId: z
     .number("mingguId wajib berupa angka")
     .int("mingguId harus bilangan bulat")
     .positive("mingguId harus lebih dari 0"),
-  tanggal: z.string("tanggal wajib diisi").trim(),
-  jamMulai: z.string("jamMulai wajib diisi").trim(),
-  jamSelesai: z.string("jamSelesai wajib diisi").trim(),
-  kuotaMaks: z
-    .number("kuotaMaks wajib berupa angka")
-    .int("kuotaMaks harus bilangan bulat")
-    .min(1, "kuotaMaks minimal 1"),
+  isAvailable: z.boolean("isAvailable wajib berupa boolean"),
+  catatanKetersediaan: z.string().trim().max(1500).nullable().optional(),
   lokasiDefault: z.string().trim().max(255).nullable().optional(),
   gmapsUrlDefault: z.string().trim().max(500).nullable().optional(),
-  catatanSlot: z.string().trim().max(1000).nullable().optional(),
+  wargaIds: z
+    .array(z.number().int("wargaId harus bilangan bulat").positive("wargaId tidak valid"))
+    .default([]),
 });
 
-const updateJadwalSchema = z
-  .object({
-    mingguId: z.number().int().positive().optional(),
-    tanggal: z.string().trim().optional(),
-    jamMulai: z.string().trim().optional(),
-    jamSelesai: z.string().trim().optional(),
-    kuotaMaks: z.number().int().min(1, "kuotaMaks minimal 1").optional(),
-    lokasiDefault: z.string().trim().max(255).nullable().optional(),
-    gmapsUrlDefault: z.string().trim().max(500).nullable().optional(),
-    catatanSlot: z.string().trim().max(1000).nullable().optional(),
-    status: z.enum(["OPEN", "CLOSED"]).optional(),
-  })
-  .refine((data) => Object.keys(data).length > 0, {
-    message: "Minimal satu field harus diisi untuk diperbarui",
-  });
-
-function parseOptionalMingguId(raw: unknown): number | undefined {
+function parseOptionalPositiveInt(raw: unknown, fieldName: string): number | undefined {
   if (raw === undefined || raw === null) return undefined;
   const text = String(raw).trim();
   if (text === "") return undefined;
   if (!/^\d+$/.test(text) || Number(text) <= 0) {
-    throw new AppError(400, "Parameter mingguId tidak valid", [
-      { field: "mingguId", message: "mingguId harus berupa bilangan bulat positif" },
+    throw new AppError(400, `Parameter ${fieldName} tidak valid`, [
+      { field: fieldName, message: `${fieldName} harus bilangan bulat positif` },
     ]);
   }
   return Number(text);
 }
 
-export async function getWargaJadwalList(req: Request, res: Response) {
-  const mingguId = parseOptionalMingguId(req.query.mingguId ?? req.query.minggu_id);
-  const data = await listWargaJadwal(req.user!.id, mingguId);
+export async function getWargaKetersediaanHandler(req: Request, res: Response) {
+  const mingguId = parseOptionalPositiveInt(
+    req.query.mingguId ?? req.query.minggu_id,
+    "mingguId"
+  );
+  const data = await getWargaKetersediaan(req.user!.id, mingguId);
   return sendSuccess(res, data, "OK");
 }
 
-export async function postWargaJadwal(req: Request, res: Response) {
-  const body = createJadwalSchema.parse(req.body ?? {});
-  const data = await createWargaJadwal(req.user!.id, body);
-  return sendSuccess(res, data, "Jadwal ketersediaan berhasil dibuat", 201);
+export async function putWargaKetersediaanHandler(req: Request, res: Response) {
+  const body = upsertKetersediaanSchema.parse(req.body ?? {});
+  const data = await upsertWargaKetersediaan(req.user!.id, body);
+  return sendSuccess(res, data, "Ketersediaan mingguan berhasil diperbarui");
 }
 
-export async function patchWargaJadwal(req: Request, res: Response) {
-  const id = parseIntParam(req.params.id, "id");
-  const body = updateJadwalSchema.parse(req.body ?? {});
-  const data = await updateWargaJadwal(req.user!.id, id, body);
-  return sendSuccess(res, data, "Jadwal ketersediaan berhasil diperbarui");
-}
+export async function getWargaDirectoryHandler(req: Request, res: Response) {
+  const search = typeof req.query.search === "string" ? req.query.search : undefined;
+  const excludeOwnGroup =
+    String(req.query.excludeOwnGroup ?? "").toLowerCase() === "true";
 
-export async function removeWargaJadwal(req: Request, res: Response) {
-  const id = parseIntParam(req.params.id, "id");
-  const data = await deleteWargaJadwal(req.user!.id, id);
-  return sendSuccess(res, data, "Jadwal ketersediaan berhasil dihapus");
+  let excludeKelompokId: number | null | undefined = undefined;
+  if (excludeOwnGroup) {
+    const me = await prisma.user.findUnique({
+      where: { id: req.user!.id },
+      select: { kelompokId: true },
+    });
+    excludeKelompokId = me?.kelompokId ?? null;
+  }
+
+  const data = await searchWargaDirectory(search, excludeKelompokId);
+  return sendSuccess(res, data, "OK");
 }

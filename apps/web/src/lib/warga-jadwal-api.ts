@@ -1,41 +1,40 @@
 import { apiClient } from "@/lib/api-client";
 import type {
-  CreateWargaJadwalPayload,
+  KetersediaanWargaLuarItem,
   MingguMitItem,
-  UpdateWargaJadwalPayload,
-  WargaJadwalSlot,
+  SaveWargaKetersediaanPayload,
+  WargaKetersediaanResponse,
 } from "@/types/warga-jadwal";
 
-export function fetchMingguList(): Promise<MingguMitItem[]> {
-  return apiClient.get<MingguMitItem[]>("/minggu");
-}
+export const wargaJadwalApi = {
+  listMinggu(): Promise<MingguMitItem[]> {
+    return apiClient.get<MingguMitItem[]>("/minggu");
+  },
 
-export function fetchWargaJadwal(mingguId?: number): Promise<WargaJadwalSlot[]> {
-  return apiClient.get<WargaJadwalSlot[]>("/warga/jadwal", {
-    params: mingguId !== undefined ? { mingguId } : undefined,
-  });
-}
+  getKetersediaan(mingguId?: number): Promise<WargaKetersediaanResponse> {
+    return apiClient.get<WargaKetersediaanResponse>("/warga/ketersediaan", {
+      params: mingguId !== undefined ? { mingguId } : undefined,
+    });
+  },
 
-export function createWargaJadwal(
-  payload: CreateWargaJadwalPayload,
-): Promise<WargaJadwalSlot> {
-  return apiClient.post<WargaJadwalSlot>("/warga/jadwal", payload);
-}
+  saveKetersediaan(
+    payload: SaveWargaKetersediaanPayload,
+  ): Promise<WargaKetersediaanResponse> {
+    return apiClient.put<WargaKetersediaanResponse>(
+      "/warga/ketersediaan",
+      payload,
+    );
+  },
 
-export function updateWargaJadwal(
-  id: number,
-  payload: UpdateWargaJadwalPayload,
-): Promise<WargaJadwalSlot> {
-  return apiClient.patch<WargaJadwalSlot>(`/warga/jadwal/${id}`, payload);
-}
-
-export function toggleWargaJadwalStatus(
-  id: number,
-  status: "OPEN" | "CLOSED",
-): Promise<WargaJadwalSlot> {
-  return apiClient.patch<WargaJadwalSlot>(`/warga/jadwal/${id}`, { status });
-}
-
-export function deleteWargaJadwal(id: number): Promise<{ id: number }> {
-  return apiClient.delete<{ id: number }>(`/warga/jadwal/${id}`);
-}
+  searchDirectory(search: string): Promise<KetersediaanWargaLuarItem[]> {
+    return apiClient.get<KetersediaanWargaLuarItem[]>(
+      "/warga/ketersediaan/directory",
+      {
+        params: {
+          excludeOwnGroup: true,
+          search: search.trim() || undefined,
+        },
+      },
+    );
+  },
+};

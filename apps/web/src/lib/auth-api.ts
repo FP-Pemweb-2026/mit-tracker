@@ -4,6 +4,7 @@ import type {
   ChangePasswordPayload,
   LoginPayload,
   LoginResult,
+  SaveSignatureResult,
 } from "@/types/auth";
 
 export const authApi = {
@@ -27,5 +28,15 @@ export const authApi = {
 
   changePassword(payload: ChangePasswordPayload): Promise<null> {
     return apiClient.patch<null>("/auth/password", payload);
+  },
+
+  saveSignature(ttdDigitalUrl: string): Promise<SaveSignatureResult> {
+    return apiClient.put<SaveSignatureResult>("/auth/signature", {
+      ttdDigitalUrl,
+    });
+  },
+
+  deleteSignature(): Promise<SaveSignatureResult> {
+    return apiClient.delete<SaveSignatureResult>("/auth/signature");
   },
 };

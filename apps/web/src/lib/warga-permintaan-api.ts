@@ -1,13 +1,14 @@
 import { apiClient } from "@/lib/api-client";
 import type {
   ApprovePermintaanPayload,
+  ApprovePermintaanResult,
   PermintaanStatus,
   RejectPermintaanPayload,
   WargaPermintaanItem,
 } from "@/types/warga-permintaan";
 
 export function fetchWargaPermintaan(
-  status: PermintaanStatus = "PENDING",
+  status?: PermintaanStatus,
 ): Promise<WargaPermintaanItem[]> {
   return apiClient.get<WargaPermintaanItem[]>("/warga/permintaan", {
     params: { status },
@@ -17,8 +18,8 @@ export function fetchWargaPermintaan(
 export function approveWargaPermintaan(
   id: number,
   payload: ApprovePermintaanPayload,
-): Promise<WargaPermintaanItem> {
-  return apiClient.patch<WargaPermintaanItem>(
+): Promise<ApprovePermintaanResult> {
+  return apiClient.patch<ApprovePermintaanResult>(
     `/warga/permintaan/${id}/approve`,
     payload,
   );

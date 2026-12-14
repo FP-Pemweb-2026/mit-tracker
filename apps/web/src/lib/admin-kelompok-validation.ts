@@ -1,7 +1,9 @@
 export interface KelompokFormValues {
   namaKelompok: string;
   deskripsi: string;
-  targetMinKomposisi: string;
+  picUserId: string;
+  kontakPic: string;
+  rules: string;
 }
 
 export type KelompokFormErrors = Partial<
@@ -10,21 +12,6 @@ export type KelompokFormErrors = Partial<
 
 export function padTwoDigits(n: number): string {
   return String(Math.max(0, Math.floor(n))).padStart(2, "0");
-}
-
-export function validateTargetKomposisi(raw: string): string | undefined {
-  const trimmed = raw.trim();
-  if (trimmed === "") {
-    return "Target minimal komposisi wajib diisi (minimal 0).";
-  }
-  const num = Number(trimmed);
-  if (!Number.isFinite(num) || !Number.isInteger(num)) {
-    return "Target minimal komposisi harus berupa bilangan bulat.";
-  }
-  if (num < 0) {
-    return "Target minimal komposisi tidak boleh angka negatif.";
-  }
-  return undefined;
 }
 
 export function validateKelompokForm(
@@ -43,9 +30,12 @@ export function validateKelompokForm(
     errors.deskripsi = "Deskripsi maksimal 500 karakter.";
   }
 
-  const targetError = validateTargetKomposisi(values.targetMinKomposisi);
-  if (targetError) {
-    errors.targetMinKomposisi = targetError;
+  if (values.kontakPic.trim().length > 120) {
+    errors.kontakPic = "Kontak PIC maksimal 120 karakter.";
+  }
+
+  if (values.rules.trim().length > 3000) {
+    errors.rules = "Rules kelompok maksimal 3000 karakter.";
   }
 
   return errors;

@@ -7,6 +7,7 @@ export type ExportFormat = "csv" | "xlsx";
 export interface ExportWargaFilterParams {
   mingguId?: number;
   kelompokId?: number;
+  angkatan?: number;
   status?: WargaStatusMinggu;
   search?: string;
 }
@@ -118,8 +119,8 @@ export const adminExportApi = {
     if (filters.memenuhiMinggu !== undefined) {
       query.set("memenuhiMinggu", String(filters.memenuhiMinggu));
     }
-    if (filters.memenuhiKomposisi !== undefined) {
-      query.set("memenuhiKomposisi", String(filters.memenuhiKomposisi));
+    if (filters.memenuhiThreshold !== undefined) {
+      query.set("memenuhiThreshold", String(filters.memenuhiThreshold));
     }
     if (filters.search && filters.search.trim().length > 0) {
       query.set("search", filters.search.trim());
@@ -146,6 +147,9 @@ export const adminExportApi = {
     }
     if (filters.kelompokId !== undefined) {
       query.set("kelompokId", String(filters.kelompokId));
+    }
+    if (filters.angkatan !== undefined) {
+      query.set("angkatan", String(filters.angkatan));
     }
     if (filters.status) {
       query.set("status", filters.status);

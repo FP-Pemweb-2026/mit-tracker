@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useEffect, useMemo, useState } from "react";
 import {
   AlertCircle,
@@ -19,6 +20,7 @@ import { FolderPageFrame } from "@/components/ui/folder-page-frame";
 import { isApiError } from "@/lib/api-client";
 import { isValidSignaturePreviewUrl } from "@/lib/maba-dashboard-utils";
 import { mabaJadwalApi } from "@/lib/maba-jadwal-api";
+import { formatSlotDateLabel } from "@/lib/maba-jadwal-utils";
 import { mabaPermintaanApi } from "@/lib/maba-permintaan-api";
 import type { MingguMitSummary } from "@/types/maba-dashboard";
 import type {
@@ -68,8 +70,28 @@ const STATUS_TABS: Array<{
   },
 ];
 
+const STATUS_TAB_VALUES = STATUS_TABS.map((tab) => tab.value);
+
+function isPermintaanStatus(value: string | null): value is PermintaanStatus {
+  return value !== null && (STATUS_TAB_VALUES as string[]).includes(value);
+}
+
 export function MabaPermintaanManager() {
-  const [activeTab, setActiveTab] = useState<PermintaanStatus>("PENDING");
+  const router = useRouter();
+  const pathname = usePathname();
+  const searchParams = useSearchParams();
+
+  const tabParam = searchParams.get("tab");
+  const activeTab: PermintaanStatus = isPermintaanStatus(tabParam)
+    ? tabParam
+    : "PENDING";
+
+  function handleTabChange(next: PermintaanStatus) {
+    const params = new URLSearchParams(searchParams.toString());
+    params.set("tab", next);
+    router.replace(`${pathname}?${params.toString()}`, { scroll: false });
+  }
+
   const [mingguList, setMingguList] = useState<MingguMitSummary[]>([]);
   const [selectedMingguId, setSelectedMingguId] = useState<string>("");
 
@@ -162,9 +184,13 @@ export function MabaPermintaanManager() {
     [activeTab],
   );
 
-  const previewSigUrl = signatureItem
-    ? isValidSignaturePreviewUrl(signatureItem.ttdDigitalUrl)
-    : null;
+  const signaturePreviews = (signatureItem?.ttdList ?? []).map((t) => ({
+    id: t.id,
+    url: isValidSignaturePreviewUrl(t.ttdDigitalUrl),
+    wargaNama:
+      signatureItem?.pesertaWarga.find((w) => w.id === t.wargaId)?.nama ??
+      "Warga",
+  }));
 
   function handleRefresh() {
     setRefreshing(true);
@@ -239,7 +265,7 @@ export function MabaPermintaanManager() {
                   type="button"
                   role="tab"
                   aria-selected={active}
-                  onClick={() => setActiveTab(tab.value)}
+                  onClick={() => handleTabChange(tab.value)}
                   style={
                     active
                       ? {
@@ -390,26 +416,38 @@ export function MabaPermintaanManager() {
             <>
               <div className="space-y-1">
                 <h3 className="text-lg font-bold text-[var(--text-primary)]">
-                  {signatureItem.warga.nama}
+                  {signatureItem.kelompok?.namaKelompok ?? "Kelompok Warga"}
                 </h3>
                 <p className="font-mono text-xs text-[var(--text-secondary)]">
-                  {signatureItem.warga.nimNrp}
-                  {signatureItem.warga.kelompok
-                    ? ` · ${signatureItem.warga.kelompok.namaKelompok}`
-                    : ""}
+                  {signatureItem.pesertaWarga.length} warga ·{" "}
+                  {formatSlotDateLabel(signatureItem.tanggalUsulan)}
                 </p>
               </div>
 
-              {previewSigUrl && (
-                <div className="flex items-center justify-center rounded-[14px] border border-[var(--border-soft)] bg-white p-4">
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img
-                    src={previewSigUrl}
-                    alt={`Tanda tangan digital ${signatureItem.warga.nama}`}
-                    className="max-h-56 w-auto object-contain"
-                  />
-                </div>
-              )}
+              <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                {signaturePreviews.map((sig) => (
+                  <div
+                    key={sig.id}
+                    className="space-y-1.5 rounded-[14px] border border-[var(--border-soft)] bg-white p-3"
+                  >
+                    {sig.url ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img
+                        src={sig.url}
+                        alt={`Tanda tangan digital ${sig.wargaNama}`}
+                        className="mx-auto max-h-40 w-auto object-contain"
+                      />
+                    ) : (
+                      <p className="py-6 text-center text-xs text-[var(--text-muted)]">
+                        TTD tidak tersedia
+                      </p>
+                    )}
+                    <p className="text-center font-mono text-[10.5px] font-bold text-[var(--text-secondary)]">
+                      {sig.wargaNama}
+                    </p>
+                  </div>
+                ))}
+              </div>
 
               <div className="flex justify-end">
                 <ModalDialogClose>Tutup</ModalDialogClose>

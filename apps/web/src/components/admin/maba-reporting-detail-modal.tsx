@@ -214,6 +214,11 @@ export function MabaReportingDetailModal({
                 </p>
                 <p className="mt-1 text-2xl font-bold text-[var(--text-primary)] tabular-nums">
                   {detail.ringkasan.totalTtdSah}
+                  {detail.ringkasan.totalTargetThreshold > 0 && (
+                    <span className="font-mono text-xs font-semibold text-[var(--text-muted)]">
+                      /{detail.ringkasan.totalTargetThreshold}
+                    </span>
+                  )}
                 </p>
               </div>
 
@@ -255,12 +260,12 @@ export function MabaReportingDetailModal({
                 className="rounded-[12px] border p-3"
               >
                 <p className="font-mono text-[10px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                  Komposisi Kelompok
+                  Threshold Angkatan
                 </p>
                 <div className="mt-1.5">
                   <span
                     style={
-                      detail.ringkasan.memenuhiKomposisi
+                      detail.ringkasan.memenuhiThreshold
                         ? { background: "var(--done-soft)", color: "var(--done)" }
                         : {
                             background: "var(--pending-soft)",
@@ -269,7 +274,7 @@ export function MabaReportingDetailModal({
                     }
                     className="inline-flex items-center gap-1 rounded-full px-2.5 py-1 font-mono text-[11px] font-bold uppercase"
                   >
-                    {detail.ringkasan.memenuhiKomposisi ? (
+                    {detail.ringkasan.memenuhiThreshold ? (
                       <>
                         <CheckCircle2 className="h-3.5 w-3.5" />
                         <span>Lengkap</span>
@@ -282,25 +287,25 @@ export function MabaReportingDetailModal({
               </div>
             </div>
 
-            {/* Breakdown Komposisi per Kelompok */}
+            {/* Breakdown Threshold per Angkatan */}
             <div className="space-y-2">
               <div className="flex items-center justify-between">
                 <h4 className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                  Breakdown Komposisi per Kelompok ({detail.komposisi.length})
+                  Breakdown Threshold per Angkatan ({detail.thresholdAngkatan.length})
                 </h4>
               </div>
 
-              {detail.komposisi.length === 0 ? (
+              {detail.thresholdAngkatan.length === 0 ? (
                 <p className="rounded-[12px] border border-[var(--border-soft)] p-3 text-xs text-[var(--text-secondary)]">
-                  Belum ada kelompok warga yang terdaftar.
+                  Belum ada threshold angkatan yang diatur panitia.
                 </p>
               ) : (
                 <div className="grid max-h-[200px] grid-cols-2 gap-2 overflow-y-auto pr-1 sm:grid-cols-3">
-                  {detail.komposisi.map((k) => {
+                  {detail.thresholdAngkatan.map((k) => {
                     const pct = computeSafePercent(k.tercapai, k.target);
                     return (
                       <div
-                        key={k.kelompokId}
+                        key={k.angkatan}
                         style={{
                           background: "var(--subcard-bg)",
                           borderColor: "var(--border-soft)",
@@ -309,7 +314,7 @@ export function MabaReportingDetailModal({
                       >
                         <div className="flex items-center justify-between gap-1 font-mono text-[11px] font-bold">
                           <span className="truncate text-[var(--text-primary)]">
-                            {k.namaKelompok}
+                            Angkatan {k.angkatan}
                           </span>
                           <span
                             style={{
@@ -377,10 +382,10 @@ export function MabaReportingDetailModal({
                   {detail.riwayatSelesai.map((row) => {
                     const mapsUrl = getSafeMapsUrl(row.gmapsUrlFinal);
                     const sigUrl = isValidSignaturePreviewUrl(row.ttdDigitalUrl);
-                    const isSigOpen = expandedSigId === row.permintaanId;
+                    const isSigOpen = expandedSigId === row.id;
 
                     return (
-                      <div key={row.permintaanId} className="space-y-2 p-3 text-xs">
+                      <div key={row.id} className="space-y-2 p-3 text-xs">
                         <div className="flex flex-wrap items-start justify-between gap-2">
                           <div className="min-w-0 space-y-0.5">
                             <div className="flex flex-wrap items-center gap-1.5">
@@ -399,6 +404,17 @@ export function MabaReportingDetailModal({
                               <span className="font-mono text-[11px] text-[var(--text-secondary)]">
                                 {row.warga.nimNrp}
                               </span>
+                              {row.warga.angkatan && (
+                                <span
+                                  style={{
+                                    background: "var(--pill-bg)",
+                                    color: "var(--pill-text)",
+                                  }}
+                                  className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
+                                >
+                                  {row.warga.angkatan}
+                                </span>
+                              )}
                               {row.warga.kelompok && (
                                 <span
                                   style={{
@@ -442,7 +458,7 @@ export function MabaReportingDetailModal({
                             <button
                               type="button"
                               onClick={() =>
-                                setExpandedSigId(isSigOpen ? null : row.permintaanId)
+                                setExpandedSigId(isSigOpen ? null : row.id)
                               }
                               className="vec-btn inline-flex shrink-0 items-center gap-1 px-2.5 py-1 font-mono text-[10.5px] font-bold"
                             >

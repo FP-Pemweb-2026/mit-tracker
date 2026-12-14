@@ -70,6 +70,13 @@ export function CancelTodoModal({
 
   const dateLabel = formatMeetingDateLabel(item);
   const timeRange = formatMeetingTimeRange(item);
+  const leadMaba =
+    item.pesertaMaba.find((m) => m.isPengaju) ?? item.pesertaMaba[0];
+  const mabaSummary = leadMaba
+    ? item.pesertaMaba.length > 1
+      ? `${leadMaba.nama} (+${item.pesertaMaba.length - 1} Maba lainnya)`
+      : leadMaba.nama
+    : "peserta Maba";
 
   return (
     <ModalDialog
@@ -80,7 +87,7 @@ export function CancelTodoModal({
     >
       <ModalDialogContent
         title="BATALKAN JADWAL PERTEMUAN"
-        description={`Pembatalan pertemuan dengan ${item.maba.nama}`}
+        description={`Pembatalan pertemuan dengan ${mabaSummary}`}
         className="max-w-[480px]"
         bodyClassName="space-y-4"
       >
@@ -97,7 +104,7 @@ export function CancelTodoModal({
             </div>
             <div className="space-y-1">
               <p className="text-sm font-bold text-[var(--text-primary)]">
-                Batalkan jadwal dengan {item.maba.nama}?
+                Batalkan jadwal dengan {mabaSummary}?
               </p>
               <p className="text-xs leading-relaxed text-[var(--text-secondary)]">
                 Alasan pembatalan wajib diisi agar maba mendapat notifikasi yang
@@ -114,10 +121,12 @@ export function CancelTodoModal({
             className="space-y-1 rounded-[12px] border p-3 text-xs"
           >
             <p className="font-bold text-[var(--text-primary)]">
-              {item.maba.nama}{" "}
-              <span className="font-mono font-semibold text-[var(--sky-deep)]">
-                ({item.maba.nimNrp})
-              </span>
+              {mabaSummary}{" "}
+              {leadMaba && (
+                <span className="font-mono font-semibold text-[var(--sky-deep)]">
+                  ({leadMaba.nimNrp})
+                </span>
+              )}
             </p>
             <p className="font-mono text-[11px] font-semibold text-[var(--text-secondary)]">
               {dateLabel} · {timeRange}

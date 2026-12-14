@@ -94,13 +94,7 @@ export default function MabaDashboardPage() {
   );
 
   const totalTtdSah = dashboard?.totalTtdSah ?? 0;
-  const targetTotalTtd = useMemo(() => {
-    const sum = (dashboard?.komposisi ?? []).reduce(
-      (acc, item) => acc + Math.max(0, item.target),
-      0,
-    );
-    return sum > 0 ? sum : 100;
-  }, [dashboard]);
+  const targetTotalTtd = dashboard?.totalTargetThreshold || 100;
 
   return (
     <FolderPageFrame title="BERANDA">
@@ -142,7 +136,7 @@ export default function MabaDashboardPage() {
       {/* Row 2: Komposisi Kelompok (Left) | Total TTD Sah (Right) */}
       <div className="grid grid-cols-1 gap-4 md:grid-cols-[minmax(0,1.55fr)_minmax(280px,1fr)] items-stretch">
         <CompositionTrackerCard
-          komposisi={dashboard?.komposisi ?? []}
+          thresholds={dashboard?.thresholdAngkatan ?? []}
           loading={loading}
         />
         <TotalTtdCard

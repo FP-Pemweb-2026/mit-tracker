@@ -1,3 +1,11 @@
+import type {
+  TodoKelompokBrief,
+  TodoMinggu,
+  TodoPesertaMaba,
+  TodoPesertaWarga,
+  TodoTtdItem,
+} from "@/types/todo";
+
 export type PermintaanStatus =
   | "PENDING"
   | "APPROVED"
@@ -5,53 +13,41 @@ export type PermintaanStatus =
   | "CANCELLED"
   | "COMPLETED";
 
-export interface MabaPermintaanWarga {
-  id: number;
-  nama: string;
-  nimNrp: string;
-  noKontak: string | null;
-  kelompok: {
-    id: number;
-    namaKelompok: string;
-  } | null;
-}
-
-export interface MabaPermintaanJadwal {
-  id: number;
-  tanggal: string; // YYYY-MM-DD
-  jamMulai: string;
-  jamSelesai: string;
-  kuotaMaks: number;
-  lokasiDefault: string | null;
-  gmapsUrlDefault: string | null;
-  catatanSlot: string | null;
-  status: "OPEN" | "FULL" | "CLOSED";
-}
-
 export interface MabaPermintaanItem {
   id: number;
-  jadwalId: number;
-  mabaId: number;
-  wargaId: number;
+  ketersediaanId: number;
   mingguId: number;
-  status: PermintaanStatus;
+  diajukanOlehId: number;
+  tanggalUsulan: string;
+  jamMulaiUsulan: string;
+  jamSelesaiUsulan: string;
+  lokasiUsulan: string | null;
   catatanMaba: string | null;
+  status: PermintaanStatus;
   alasanTolakAtauBatal: string | null;
   waktuPertemuanFinal: string | null;
   lokasiFinal: string | null;
   gmapsUrlFinal: string | null;
   catatanWarga: string | null;
-  ttdDigitalUrl: string | null;
   approvedAt: string | null;
   completedAt: string | null;
   createdAt: string;
   updatedAt: string;
-  warga: MabaPermintaanWarga;
-  jadwal: MabaPermintaanJadwal;
-  minggu: {
-    id: number;
-    nomorMinggu: number;
-  };
+  minggu: TodoMinggu;
+  kelompok: TodoKelompokBrief | null;
+  pesertaMaba: TodoPesertaMaba[];
+  pesertaWarga: TodoPesertaWarga[];
+  ttdList: TodoTtdItem[];
+}
+
+export interface CreateMabaPermintaanPayload {
+  ketersediaanId: number;
+  tanggalUsulan: string;
+  jamMulaiUsulan: string;
+  jamSelesaiUsulan: string;
+  lokasiUsulan?: string | null;
+  catatanMaba?: string | null;
+  mabaIds?: number[];
 }
 
 export interface ListMabaPermintaanParams {

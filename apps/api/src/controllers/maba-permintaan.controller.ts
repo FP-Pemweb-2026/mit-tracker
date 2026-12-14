@@ -9,13 +9,30 @@ import {
 } from "../services/maba-permintaan.service";
 
 const VALID_STATUSES = new Set<string>(Object.values(PermintaanStatus));
+const HH_MM_RE = /^([01]\d|2[0-3]):[0-5]\d$/;
 
 const createPermintaanSchema = z.object({
-  jadwalId: z
-    .number("jadwalId wajib berupa angka")
-    .int("jadwalId harus bilangan bulat")
-    .positive("jadwalId harus lebih dari 0"),
+  ketersediaanId: z
+    .number("ketersediaanId wajib berupa angka")
+    .int("ketersediaanId harus bilangan bulat")
+    .positive("ketersediaanId harus lebih dari 0"),
+  tanggalUsulan: z
+    .string("tanggalUsulan wajib diisi")
+    .trim()
+    .regex(/^\d{4}-\d{2}-\d{2}$/, "Format tanggalUsulan harus YYYY-MM-DD"),
+  jamMulaiUsulan: z
+    .string("jamMulaiUsulan wajib diisi")
+    .trim()
+    .regex(HH_MM_RE, "Format jamMulaiUsulan harus HH:MM"),
+  jamSelesaiUsulan: z
+    .string("jamSelesaiUsulan wajib diisi")
+    .trim()
+    .regex(HH_MM_RE, "Format jamSelesaiUsulan harus HH:MM"),
+  lokasiUsulan: z.string().trim().max(255).nullable().optional(),
   catatanMaba: z.string().trim().max(1000).nullable().optional(),
+  mabaIds: z
+    .array(z.number().int("mabaId harus bilangan bulat").positive("mabaId tidak valid"))
+    .optional(),
 });
 
 const cancelPermintaanSchema = z.object({

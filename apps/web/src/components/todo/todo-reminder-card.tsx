@@ -251,12 +251,23 @@ export function TodoReminderCard({
                 const isNearest = item.id === firstUpcomingId;
                 const badge = getReminderBadge(item, new Date(), isNearest);
                 const safeMapsUrl = getSafeMapsUrl(item.gmapsUrlFinal);
-                const counterpart = viewerRole === "WARGA" ? item.maba : item.warga;
+                const leadMaba =
+                  item.pesertaMaba.find((m) => m.isPengaju) ?? item.pesertaMaba[0];
+                const leadWarga = item.pesertaWarga[0];
+                const primaryTitle =
+                  viewerRole === "WARGA"
+                    ? leadMaba
+                      ? item.pesertaMaba.length > 1
+                        ? `${leadMaba.nama} (+${item.pesertaMaba.length - 1} Maba)`
+                        : leadMaba.nama
+                      : "Pertemuan MIT"
+                    : item.kelompok?.namaKelompok ??
+                      (leadWarga ? leadWarga.nama : "Pertemuan MIT");
                 const secondaryMeta =
                   viewerRole === "WARGA"
-                    ? item.maba.nimNrp
-                    : item.warga.kelompok?.namaKelompok ??
-                      `WK ${String(item.minggu.nomorMinggu).padStart(2, "0")}`;
+                    ? leadMaba?.nimNrp ??
+                      `WK ${String(item.minggu.nomorMinggu).padStart(2, "0")}`
+                    : `${item.pesertaWarga.length} Warga · WK ${String(item.minggu.nomorMinggu).padStart(2, "0")}`;
                 const dateLabel = formatMeetingDateLabel(item);
                 const timeRange = formatMeetingTimeRange(item).replace(" WIB", "");
 
@@ -333,11 +344,36 @@ export function TodoReminderCard({
                           isNearest ? "text-[16px]" : "text-[15px]",
                         )}
                       >
-                        {counterpart.nama}
+                        {primaryTitle}
                       </h3>
                       <span className="shrink-0 font-mono text-[11px] font-bold text-[var(--sky-deep)]">
                         {secondaryMeta}
                       </span>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-1.5 text-[11px] text-[var(--text-secondary)]">
+                      {viewerRole === "WARGA" && (item.pendingMabaIds?.length ?? 0) > 0 && (
+                        <span
+                          style={{
+                            background: "var(--sky-pale)",
+                            color: "var(--sky-deep)",
+                          }}
+                          className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
+                        >
+                          {item.pendingMabaIds?.length} Maba menunggu TTD
+                        </span>
+                      )}
+                      {viewerRole === "MABA" && item.pesertaWarga.length > 0 && (
+                        <span className="truncate font-mono text-[10.5px]">
+                          {item.pesertaWarga
+                            .slice(0, 3)
+                            .map((w) => `${w.nama.split(" ")[0]}${w.angkatan ? ` '${String(w.angkatan).slice(-2)}` : ""}`)
+                            .join(", ")}
+                          {item.pesertaWarga.length > 3
+                            ? ` +${item.pesertaWarga.length - 3}`
+                            : ""}
+                        </span>
+                      )}
                     </div>
 
                     <div className="flex items-center gap-1.5 text-xs text-[var(--text-secondary)]">
