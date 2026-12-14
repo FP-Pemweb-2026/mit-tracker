@@ -8,7 +8,6 @@ import {
   BarChart3,
   Calendar,
   CheckCircle2,
-  Download,
   Eye,
   Layers,
   RefreshCw,
@@ -17,6 +16,7 @@ import {
   Users,
   X,
 } from "lucide-react";
+import { AdminExportButtons } from "@/components/admin/admin-export-buttons";
 import { MabaReportingDetailModal } from "@/components/admin/maba-reporting-detail-modal";
 import { CelestialBackdrop } from "@/components/ui/celestial-backdrop";
 import { FolderPageFrame } from "@/components/ui/folder-page-frame";
@@ -54,9 +54,6 @@ export function AdminReportingMabaManager({
     useState<BoolFilterValue>("");
   const [memenuhiThresholdFilter, setMemenuhiThresholdFilter] =
     useState<BoolFilterValue>("");
-  const [exportingFormat, setExportingFormat] = useState<"csv" | "xlsx" | null>(
-    null,
-  );
   const [searchInput, setSearchInput] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
 
@@ -171,19 +168,6 @@ export function AdminReportingMabaManager({
     setLoading(true);
   }
 
-  async function handleExport(format: "csv" | "xlsx") {
-    setExportingFormat(format);
-    try {
-      await adminReportingApi.exportMaba(activeFilters, format);
-    } catch (err) {
-      setError(
-        isApiError(err) ? err.message : "Gagal mengekspor data reporting Maba.",
-      );
-    } finally {
-      setExportingFormat(null);
-    }
-  }
-
   function handleRefresh() {
     setRefreshing(true);
     setReloadNonce((n) => n + 1);
@@ -249,26 +233,12 @@ export function AdminReportingMabaManager({
               {renderExportActions ? (
                 renderExportActions(activeFilters)
               ) : (
-                <>
-                  <button
-                    type="button"
-                    disabled={exportingFormat !== null || loading}
-                    onClick={() => handleExport("csv")}
-                    className="vec-btn inline-flex items-center gap-1.5 px-3 py-2 font-mono text-xs font-bold disabled:opacity-50"
-                  >
-                    <Download className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
-                    <span>{exportingFormat === "csv" ? "Export..." : "CSV"}</span>
-                  </button>
-                  <button
-                    type="button"
-                    disabled={exportingFormat !== null || loading}
-                    onClick={() => handleExport("xlsx")}
-                    className="vec-btn inline-flex items-center gap-1.5 px-3 py-2 font-mono text-xs font-bold disabled:opacity-50"
-                  >
-                    <Download className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
-                    <span>{exportingFormat === "xlsx" ? "Export..." : "XLSX"}</span>
-                  </button>
-                </>
+                <AdminExportButtons
+                  target="maba"
+                  filters={activeFilters}
+                  mingguNomor={activeMinggu?.nomorMinggu}
+                  disabled={loading}
+                />
               )}
               <button
                 type="button"

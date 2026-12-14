@@ -244,7 +244,7 @@ export function AdminUsersManager() {
         <section className="vec-card relative overflow-hidden p-5 sm:p-6">
           <CelestialBackdrop compact />
           <div className="relative z-10 flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
-            <div className="space-y-1.5">
+            <div className="min-w-0 space-y-1.5">
               <span className="vec-badge font-mono text-[11px] font-bold uppercase tracking-wider">
                 <ShieldCheck className="h-3.5 w-3.5 text-[var(--sky-deep)]" />
                 <span>ADMIN · MANAJEMEN AKUN PESERTA</span>
@@ -258,7 +258,7 @@ export function AdminUsersManager() {
               </p>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 self-start sm:self-center">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 self-start sm:self-center">
               <button
                 type="button"
                 disabled={isFetching}
