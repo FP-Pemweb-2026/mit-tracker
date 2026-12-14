@@ -286,7 +286,7 @@ export function AdminUsersManager() {
                 className="inline-flex cursor-pointer items-center gap-1.5 rounded-[11px] bg-gradient-to-r from-[#4B6982] to-[#73B0D0] px-4 py-2 font-mono text-xs font-bold text-white shadow-[0_8px_18px_-6px_rgba(74,141,179,0.5)] transition-all hover:brightness-105"
               >
                 <UserPlus className="h-4 w-4" />
-                <span>Tambah Akun</span>
+                <span>Tambah Pengguna</span>
               </button>
             </div>
           </div>
@@ -482,7 +482,7 @@ export function AdminUsersManager() {
                     className="inline-flex cursor-pointer items-center gap-1.5 rounded-[11px] bg-gradient-to-r from-[#4B6982] to-[#73B0D0] px-4 py-2 font-mono text-xs font-bold text-white shadow-[0_8px_18px_-6px_rgba(74,141,179,0.5)]"
                   >
                     <UserPlus className="h-4 w-4" />
-                    <span>Tambah Akun Pertama</span>
+                    <span>Tambah Pengguna Pertama</span>
                   </button>
                 )}
               </div>
