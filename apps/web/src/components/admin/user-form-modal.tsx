@@ -196,7 +196,7 @@ export function UserFormModal({
                 id="user-form-modal-title"
                 className="text-base font-bold text-[var(--text-primary)]"
               >
-                {mode === "create" ? "Tambah Akun Peserta" : "Edit Akun Peserta"}
+                {mode === "create" ? "Tambah Pengguna" : "Edit Pengguna"}
               </h2>
               <p className="text-xs text-[var(--text-secondary)]">
                 {mode === "create"
@@ -552,7 +552,7 @@ export function UserFormModal({
                 {submitting
                   ? "Menyimpan..."
                   : mode === "create"
-                    ? "Simpan Akun"
+                    ? "Simpan Pengguna"
                     : "Simpan Perubahan"}
               </span>
             </button>
