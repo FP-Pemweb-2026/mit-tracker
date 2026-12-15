@@ -268,7 +268,7 @@ erDiagram
 
     KELOMPOK_WARGA {
         int id PK
-        string nama_kelompok UK "mis. Kelompok 1 .. Kelompok 24"
+        string nama_kelompok UK "mis. Kelompok 1 .. Kelompok 29"
         int pic_user_id FK "nullable, warga PIC"
         string kontak_pic "nullable, WA/link kontak"
         text rules "nullable, aturan khusus kelompok"
@@ -300,6 +300,7 @@ erDiagram
     KETERSEDIAAN_MINGGUAN {
         int id PK
         int kelompok_id FK "nullable, jika grup kelompok"
+        int owner_warga_id FK "nullable, jika warga individu"
         int updated_by_id FK "warga yang set avail"
         int minggu_id FK
         boolean is_available "true = AVAIL, false = TIDAK AVAIL"
