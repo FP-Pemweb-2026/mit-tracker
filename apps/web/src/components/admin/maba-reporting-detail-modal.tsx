@@ -1,13 +1,13 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect, useState } from "react";
 import {
   AlertCircle,
+  ArrowUpRight,
   CheckCircle2,
-  ExternalLink,
   FileSignature,
   Mail,
-  MapPin,
   Phone,
   RefreshCw,
 } from "lucide-react";
@@ -18,30 +18,8 @@ import {
 } from "@/components/ui/dialog";
 import { adminReportingApi } from "@/lib/admin-reporting-api";
 import { isApiError } from "@/lib/api-client";
-import {
-  computeSafePercent,
-  isValidSignaturePreviewUrl,
-  padTwo,
-} from "@/lib/maba-dashboard-utils";
-import { getSafeMapsUrl } from "@/lib/todo-date";
+import { computeSafePercent } from "@/lib/maba-dashboard-utils";
 import type { ReportingMabaDetailResponse } from "@/types/admin-reporting";
-
-const FULL_DATETIME_ID = new Intl.DateTimeFormat("id-ID", {
-  weekday: "short",
-  day: "numeric",
-  month: "short",
-  year: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-});
-
-function formatDateTimeWib(raw: string | null): string {
-  if (!raw) return "Terverifikasi";
-  const parsed = new Date(raw);
-  if (Number.isNaN(parsed.getTime())) return "Terverifikasi";
-  return `${FULL_DATETIME_ID.format(parsed)} WIB`;
-}
 
 export function MabaReportingDetailModal({
   mabaId,
@@ -58,7 +36,6 @@ export function MabaReportingDetailModal({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [retryNonce, setRetryNonce] = useState(0);
-  const [expandedSigId, setExpandedSigId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!open || mabaId === null) {
@@ -77,7 +54,7 @@ export function MabaReportingDetailModal({
       } catch (err) {
         if (!active) return;
         setError(
-          isApiError(err) ? err.message : "Gagal memuat detail progres Maba.",
+          isApiError(err) ? err.message : "Gagal memuat ringkasan progres Maba.",
         );
       } finally {
         if (active) {
@@ -95,7 +72,6 @@ export function MabaReportingDetailModal({
 
   function handleOpenChange(nextOpen: boolean) {
     if (!nextOpen) {
-      setExpandedSigId(null);
       setError(null);
     }
     onOpenChange(nextOpen);
@@ -103,20 +79,25 @@ export function MabaReportingDetailModal({
 
   const isLoadingView = loading || (open && mabaId !== null && !detail && !error);
   const isStaleDetail = detail !== null && mabaId !== null && detail.maba.id !== mabaId;
+  const effectiveMingguId = mingguId ?? detail?.minggu?.id;
+  const detailHref =
+    mabaId !== null
+      ? `/admin/reporting/${mabaId}${effectiveMingguId ? `?mingguId=${effectiveMingguId}` : ""}`
+      : "/admin/reporting";
 
   return (
     <ModalDialog open={open} onOpenChange={handleOpenChange}>
       <ModalDialogContent
         title={
           detail && !isStaleDetail
-            ? `DETAIL PROGRES MABA · ${detail.maba.nimNrp}`
-            : "DETAIL PROGRES MABA"
+            ? `RINGKASAN PROGRES MABA · ${detail.maba.nimNrp}`
+            : "RINGKASAN PROGRES MABA"
         }
         className="max-w-2xl"
         bodyClassName="space-y-4"
       >
         {isLoadingView || isStaleDetail ? (
-          <div className="space-y-3" role="status" aria-label="Memuat detail Maba">
+          <div className="space-y-3" role="status" aria-label="Memuat ringkasan Maba">
             <div className="h-14 w-full animate-pulse rounded-[12px] bg-[var(--track-bg)]" />
             <div className="grid grid-cols-3 gap-2.5">
               {[0, 1, 2].map((i) => (
@@ -126,7 +107,7 @@ export function MabaReportingDetailModal({
                 />
               ))}
             </div>
-            <div className="h-32 w-full animate-pulse rounded-[12px] bg-[var(--track-bg)]" />
+            <div className="h-28 w-full animate-pulse rounded-[12px] bg-[var(--track-bg)]" />
           </div>
         ) : error ? (
           <div className="flex flex-col items-center justify-center gap-3 py-6 text-center">
@@ -137,7 +118,7 @@ export function MabaReportingDetailModal({
               <AlertCircle className="h-5 w-5" />
             </div>
             <p className="text-sm font-bold text-[var(--text-primary)]">
-              Gagal memuat detail Maba
+              Gagal memuat ringkasan Maba
             </p>
             <p className="text-xs text-[var(--text-secondary)]">{error}</p>
             <button
@@ -358,135 +339,45 @@ export function MabaReportingDetailModal({
               )}
             </div>
 
-            {/* Riwayat Pertemuan Selesai */}
-            <div className="space-y-2">
-              <h4 className="font-mono text-[11px] font-bold uppercase tracking-wider text-[var(--text-secondary)]">
-                Riwayat Pertemuan Selesai ({detail.riwayatSelesai.length})
-              </h4>
-
-              {detail.riwayatSelesai.length === 0 ? (
+            {/* Teaser menuju halaman audit penuh */}
+            <div
+              style={{
+                background: "var(--card-soft-bg)",
+                borderColor: "var(--border-soft)",
+              }}
+              className="flex flex-wrap items-center justify-between gap-3 rounded-[12px] border px-3.5 py-3 text-xs"
+            >
+              <div className="flex items-center gap-2.5 text-[var(--text-secondary)]">
                 <div
                   style={{
-                    background: "var(--card-soft-bg)",
-                    borderColor: "var(--border-soft)",
+                    background: "var(--sky-pale)",
+                    color: "var(--sky-deep)",
                   }}
-                  className="rounded-[12px] border p-4 text-center text-xs text-[var(--text-secondary)]"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-[10px]"
                 >
-                  Maba ini belum memiliki tanda tangan sah yang terverifikasi.
+                  <FileSignature className="h-4 w-4" />
                 </div>
-              ) : (
-                <div
-                  style={{ borderColor: "var(--border-soft)" }}
-                  className="max-h-[240px] divide-y divide-[var(--divider)] overflow-y-auto rounded-[12px] border"
-                >
-                  {detail.riwayatSelesai.map((row) => {
-                    const mapsUrl = getSafeMapsUrl(row.gmapsUrlFinal);
-                    const sigUrl = isValidSignaturePreviewUrl(row.ttdDigitalUrl);
-                    const isSigOpen = expandedSigId === row.id;
-
-                    return (
-                      <div key={row.id} className="space-y-2 p-3 text-xs">
-                        <div className="flex flex-wrap items-start justify-between gap-2">
-                          <div className="min-w-0 space-y-0.5">
-                            <div className="flex flex-wrap items-center gap-1.5">
-                              <span
-                                style={{
-                                  background: "var(--sky-pale)",
-                                  color: "var(--sky-deep)",
-                                }}
-                                className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold tabular-nums"
-                              >
-                                WK {padTwo(row.nomorMinggu)}
-                              </span>
-                              <span className="font-bold text-[var(--text-primary)]">
-                                {row.warga.nama}
-                              </span>
-                              <span className="font-mono text-[11px] text-[var(--text-secondary)]">
-                                {row.warga.nimNrp}
-                              </span>
-                              {row.warga.angkatan && (
-                                <span
-                                  style={{
-                                    background: "var(--pill-bg)",
-                                    color: "var(--pill-text)",
-                                  }}
-                                  className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
-                                >
-                                  {row.warga.angkatan}
-                                </span>
-                              )}
-                              {row.warga.kelompok && (
-                                <span
-                                  style={{
-                                    background: "var(--pill-bg)",
-                                    color: "var(--pill-text)",
-                                  }}
-                                  className="rounded-full px-2 py-0.5 font-mono text-[10px] font-bold"
-                                >
-                                  {row.warga.kelompok.namaKelompok}
-                                </span>
-                              )}
-                            </div>
-
-                            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[11px] text-[var(--text-secondary)]">
-                              <span className="font-mono">
-                                {formatDateTimeWib(
-                                  row.completedAt ?? row.waktuPertemuanFinal,
-                                )}
-                              </span>
-                              {row.lokasiFinal?.trim() && (
-                                <span className="inline-flex items-center gap-1">
-                                  <MapPin className="h-3 w-3 shrink-0 text-[var(--sky-logo)]" />
-                                  <span>{row.lokasiFinal}</span>
-                                </span>
-                              )}
-                              {mapsUrl && (
-                                <a
-                                  href={mapsUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
-                                  className="inline-flex items-center gap-0.5 font-mono font-bold text-[var(--sky-deep)] hover:underline"
-                                >
-                                  <span>Maps</span>
-                                  <ExternalLink className="h-3 w-3" />
-                                </a>
-                              )}
-                            </div>
-                          </div>
-
-                          {sigUrl && (
-                            <button
-                              type="button"
-                              onClick={() =>
-                                setExpandedSigId(isSigOpen ? null : row.id)
-                              }
-                              className="vec-btn inline-flex shrink-0 items-center gap-1 px-2.5 py-1 font-mono text-[10.5px] font-bold"
-                            >
-                              <FileSignature className="h-3 w-3 text-[var(--sky-deep)]" />
-                              <span>{isSigOpen ? "Tutup TTD" : "Lihat TTD"}</span>
-                            </button>
-                          )}
-                        </div>
-
-                        {sigUrl && isSigOpen && (
-                          <div className="flex items-center justify-center rounded-[10px] border border-[var(--border-soft)] bg-white p-3">
-                            {/* eslint-disable-next-line @next/next/no-img-element */}
-                            <img
-                              src={sigUrl}
-                              alt={`Tanda tangan digital ${row.warga.nama}`}
-                              className="max-h-36 w-auto object-contain"
-                            />
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                <div>
+                  <p className="font-bold text-[var(--text-primary)]">
+                    {detail.riwayatSelesai.length} Riwayat Pertemuan &amp; TTD Sah
+                  </p>
+                  <p className="text-[11px] text-[var(--text-secondary)]">
+                    Buka halaman detail untuk audit daftar warga, lokasi Maps, dan pratinjau TTD digital.
+                  </p>
                 </div>
-              )}
+              </div>
             </div>
 
-            <div className="flex justify-end pt-1">
+            <div className="flex flex-wrap items-center justify-end gap-2 pt-1">
               <ModalDialogClose>Tutup</ModalDialogClose>
+              <Link
+                href={detailHref}
+                onClick={() => handleOpenChange(false)}
+                className="inline-flex items-center gap-1.5 rounded-[11px] bg-gradient-to-r from-[#4B6982] to-[#73B0D0] px-4 py-2 font-mono text-xs font-bold uppercase tracking-wider text-white shadow-sm transition hover:brightness-105"
+              >
+                <span>Lihat Detail &amp; Riwayat TTD</span>
+                <ArrowUpRight className="h-3.5 w-3.5" />
+              </Link>
             </div>
           </>
         ) : null}
