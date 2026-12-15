@@ -1,8 +1,8 @@
 import { PermintaanStatus, Role, type MingguMit } from "@prisma/client";
-import { getAturanMitConfig } from "../lib/angkatan";
+import { formatIsoDate } from "../lib/date";
+import { getAturanMitConfig } from "./aturan-mit.service";
 import { AppError } from "../lib/http";
 import { prisma } from "../lib/prisma";
-import { formatIsoDate } from "../routes/minggu.routes";
 
 export type WargaStatusMinggu = "OPEN" | "NOT_AVAILABLE" | "NOT_OPENED";
 
