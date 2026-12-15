@@ -1,8 +1,8 @@
 import { NotifikasiTipe, PermintaanStatus, Role } from "@prisma/client";
-import { getAturanMitConfig } from "../lib/angkatan";
+import { getAturanMitConfig } from "./aturan-mit.service";
 import { AppError } from "../lib/http";
 import { prisma } from "../lib/prisma";
-import { assertValidSignatureDataUrl } from "../lib/signature";
+import { assertValidSignatureDataUrl } from "../validators/signature.validator";
 import {
   pertemuanFullInclude,
   serializePertemuan,

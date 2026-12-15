@@ -1,5 +1,5 @@
 import { prisma } from "../lib/prisma";
-import { formatIsoDate } from "../routes/minggu.routes";
+import { formatIsoDate } from "../lib/date";
 
 export async function getMabaDashboard(mabaId: number) {
   const [activeMinggu, thresholds, ttdRows] = await Promise.all([

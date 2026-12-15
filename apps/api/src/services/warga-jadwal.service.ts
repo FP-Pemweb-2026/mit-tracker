@@ -1,7 +1,7 @@
 import { Role } from "@prisma/client";
 import { AppError } from "../lib/http";
 import { prisma } from "../lib/prisma";
-import { formatIsoDate } from "../routes/minggu.routes";
+import { formatIsoDate } from "../lib/date";
 
 export interface UpsertWargaKetersediaanInput {
   mingguId: number;
@@ -326,6 +326,23 @@ export async function upsertWargaKetersediaan(
   });
 
   return getWargaKetersediaan(userId, minggu.id);
+}
+
+export async function searchWargaDirectoryForUser(
+  userId: number,
+  search?: string,
+  excludeOwnGroup = false
+) {
+  let excludeKelompokId: number | null | undefined = undefined;
+  if (excludeOwnGroup) {
+    const me = await prisma.user.findUnique({
+      where: { id: userId },
+      select: { kelompokId: true },
+    });
+    excludeKelompokId = me?.kelompokId ?? null;
+  }
+
+  return searchWargaDirectory(search, excludeKelompokId);
 }
 
 export async function searchWargaDirectory(search?: string, excludeKelompokId?: number | null) {

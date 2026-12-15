@@ -1,4 +1,4 @@
-import { AppError } from "./http";
+import { AppError } from "../lib/http";
 
 const PNG_DATA_URL_PREFIX = "data:image/png;base64,";
 const MAX_SIGNATURE_BYTES = 500 * 1024;

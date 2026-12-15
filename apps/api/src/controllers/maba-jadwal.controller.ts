@@ -5,18 +5,7 @@ import {
   listMabaKetersediaan,
   searchMabaDirectory,
 } from "../services/maba-jadwal.service";
-
-function parseOptionalPositiveInt(raw: unknown, fieldName: string): number | undefined {
-  if (raw === undefined || raw === null) return undefined;
-  const text = String(raw).trim();
-  if (text === "") return undefined;
-  if (!/^\d+$/.test(text) || Number(text) <= 0) {
-    throw new AppError(400, `Parameter ${fieldName} tidak valid`, [
-      { field: fieldName, message: `${fieldName} harus berupa bilangan bulat positif` },
-    ]);
-  }
-  return Number(text);
-}
+import { parseOptionalPositiveInt } from "../validators/common.validator";
 
 export async function getMabaJadwalList(req: Request, res: Response) {
   const mingguId = parseOptionalPositiveInt(

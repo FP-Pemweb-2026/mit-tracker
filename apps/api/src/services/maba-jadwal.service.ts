@@ -1,6 +1,6 @@
 import { PermintaanStatus, Prisma, Role } from "@prisma/client";
 import { prisma } from "../lib/prisma";
-import { formatIsoDate } from "../routes/minggu.routes";
+import { formatIsoDate } from "../lib/date";
 
 export interface ListMabaKetersediaanFilters {
   mingguId?: number;
